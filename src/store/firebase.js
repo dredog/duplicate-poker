@@ -12,7 +12,7 @@ export function firebaseStore(env) {
   return {
     kind: "firebase", live: true, uid: null,
     async create(t) { await setDoc(doc(db, "tourneys", t.id), t); return t },
-    list: (cb, err) => onSnapshot(query(collection(db, "tourneys"), orderBy("startAt", "desc"), limit(80)), (s) => cb(s.docs.map((d) => d.data())), err),
+    list: (cb, err, max = 80) => onSnapshot(query(collection(db, "tourneys"), orderBy("startAt", "desc"), limit(max)), (s) => cb(s.docs.map((d) => d.data())), err),
     get: async (id) => { const s = await getDoc(doc(db, "tourneys", id)); return s.exists() ? s.data() : null },
     count: async (id) => (await getCountFromServer(collection(db, "tourneys", id, "slots"))).data().count,
     watch(id, cb, err) {

@@ -41,6 +41,9 @@ npm run sim            # how each player type does over many hands
 
 Games against bots need no server and are saved in the browser.
 
+### Admin view
+**Admin** at the bottom of the lobby lists every live tournament with its players, orbit scores and standings. The password is in `src/ui/Admin.jsx` and ships with the site, so it keeps the page out of the way but does not protect the data. The final result is saved with each tournament when it ends, so later engine changes don't alter it.
+
 ### Live tournaments on Vercel
 
 Set the six `VITE_FIREBASE_…` variables in Vercel, then paste `firestore.rules` into Firebase console, Firestore Database, Rules.

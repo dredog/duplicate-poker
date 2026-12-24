@@ -149,7 +149,7 @@ function GameScore({ t, res, me, o, warn, onBack, onNext }) {
   const field = (i) => others.reduce((a, r) => a + r.st.results[i].net[seat], 0) / others.length
   return <Page wide onBack={onBack} back="Back to the game">
     <div className="over">{t.name}</div><h2>Orbit {o + 1} of {res.orbits}</h2>{warn}
-    <div className="big">{s ? <><b>{pct(s.pct)}</b><span>matchpoints: you beat {s.beat} of the {s.of} other {s.of === 1 ? "player" : "players"} who held your cards{s.tied ? ` and tied ${s.tied}` : ""}</span></>
+    <div className="big">{s ? <><b>{pct(s.pct)}</b><span>{s.of === 1 ? `matchpoints: you ${s.beat ? "beat" : s.tied ? "tied" : "lost to"} the one other player who held your cards` : `matchpoints: you beat ${s.beat} of the ${s.of} other players who held your cards${s.tied ? ` and tied ${s.tied}` : ""}`}</span></>
       : <><b className={tone(mine.chips - stack)}>{signed((mine.chips - stack) / 10, 1)} bb</b><span>You're the first to play these cards. Your score appears when someone else does.</span></>}</div>
     {others.length > 0 && <><h3>Same seat, same cards, same bots</h3>
       <ul className="same">{rows.map((r) => { const d = mine.chips - r.chips; return <li key={r.key} className={r === mine ? "me" : ""}><span>{r.name}</span><span className="chips">{r.chips.toLocaleString("en-US")}<small className={tone(r.chips - stack)}>{signed((r.chips - stack) / 10, 1)} bb</small></span><span className={r === mine ? "" : tone(d)}>{r === mine ? "" : d > 0 ? "1 pt" : d === 0 ? "½ pt" : "0 pts"}</span></li> })}</ul></>}
