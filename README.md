@@ -50,6 +50,17 @@ Test-mode rules from the first setup stop working after 30 days, so an older dat
 To list a tournament for everyone, add a line to `src/schedule.js`. Anyone can also set one up from the lobby.
 Adding `#<tournament id>` to the site address links straight to it.
 
+### Turn alerts
+
+Players can tap **Alert me when it's my turn** to get a notification when the game is in the background. Set `ALERT_SECRET` in
+Vercel to any random text of 32 characters or more and redeploy. Until then the button doesn't show. Changing it later turns
+alerts off for a tournament until each player opens it again.
+
+- iPhones and iPads allow this only for a site added to the Home Screen (iOS 16.4 or later). The button explains how.
+- `api/alerts.js` sends the alert, `public/sw.js` shows it, and `src/ui/Alerts.jsx` notices whose turn it is.
+- Somebody's page has to be open for the request to be sent. The page of a player who is leaving also asks, for a turn that is already waiting.
+- `/api` runs on Vercel, not under `npm run dev`.
+
 `npm run build:claude` makes a single page for claude.ai, which uses the page's own storage instead of Firebase.
 
 ## How it works inside

@@ -92,3 +92,4 @@ caption{text-align:left;color:var(--dim);font-size:14px;padding-bottom:4px}
 .stats .few dd b{color:var(--dim)}
 .admin summary{display:flex;justify-content:space-between;gap:12px;align-items:center;list-style:none}.admin summary::-webkit-details-marker{display:none}.admin summary small{display:block;font-weight:400;color:var(--dim);font-size:13px}.admin h3{margin:8px 0 2px}.admin .stand{margin-top:10px}
 form{display:flex;flex-direction:column;gap:14px}
+.alerts{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:10px}.alerts.small{margin:0 0 8px}.alerts.small .chip{min-height:32px;padding:3px 11px}.alerts ol{margin:6px 0 0 22px;text-align:left}

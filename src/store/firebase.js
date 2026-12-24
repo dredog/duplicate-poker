@@ -1,6 +1,6 @@
 // Shared storage on Firebase Firestore, used by the Vercel site.
 import { initializeApp } from "firebase/app"
-import { getFirestore, doc, collection, setDoc, deleteDoc, onSnapshot, runTransaction, query, orderBy, limit, where, getDocs } from "firebase/firestore"
+import { getFirestore, doc, collection, setDoc, deleteDoc, onSnapshot, updateDoc, runTransaction, query, orderBy, limit, where, getDocs } from "firebase/firestore"
 export function firebaseStore(env) {
   const db = getFirestore(initializeApp({
     apiKey: env.VITE_FIREBASE_API_KEY, authDomain: env.VITE_FIREBASE_AUTH_DOMAIN, projectId: env.VITE_FIREBASE_PROJECT_ID,
@@ -19,6 +19,7 @@ export function firebaseStore(env) {
       return () => { a(); b() }
     },
     claim: (id, i, data) => change(at(id, "slots", i), (o) => (o.pid && o.pid !== data.pid ? null : data)),
+    touch: (id, i, fields) => updateDoc(at(id, "slots", i), fields),
     leave: (id, i) => deleteDoc(at(id, "slots", i)),
     act: (id, table, key, v) => change(at(id, "logs", table), (o) => (o.acts && key in o.acts ? null : { acts: { ...o.acts, [key]: v } })),
     stats: {

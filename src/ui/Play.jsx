@@ -12,7 +12,7 @@ import { Page, playDing, playChips, signed, tone, ord, pct, useNow } from "./bit
 const CLOCK = 30, GRACE = 75, BREAK = 25     // seconds
 const findTable = (orb, me) => orb.tables.findIndex((x) => x.spec.seats.some((s) => s.id === me))
 
-export default function Play({ t, data, store, me, onExit, onFinish }) {
+export default function Play({ t, data, store, me, alerts, onExit, onFinish }) {
   const F = FORMATS[t.format], cache = useRef({}), [, bump] = useState(0), redraw = () => bump((n) => n + 1)
   const res = useMemo(() => compute(t, data.slots, data.logs, cache.current), [t, data])
   const slot = data.slots[me], people = Object.keys(data.slots).length, live = !!t.live
@@ -64,6 +64,19 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   useEffect(() => { if (mineNow) playDing() }, [mineNow, st?.hand, st?.k]) // eslint-disable-line
   const wonIt = st?.phase === "handOver" && st.last.wins[mySeat] > 0
   useEffect(() => { if (wonIt) playChips() }, [wonIt])
+
+  // Back from another app: skip to where the table is now instead of playing out what was missed.
+  const catchUp = useRef(null)
+  catchUp.current = () => {
+    if (!live || !orb || k < 0 || !st || st.done) return
+    const { spec, key } = orb.tables[k], r = runTable(spec, dataRef.current.logs[key] || {}, orb.startAuto).st
+    if (r.hand > st.hand || (r.hand === st.hand && r.k > st.k)) { load(true); setAck(false); setFast(false); redraw() }
+  }
+  useEffect(() => {
+    let left = 0
+    const f = () => { if (document.hidden) left = Date.now(); else if (left && Date.now() - left > 3000) catchUp.current() }
+    document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f)
+  }, [])
 
   // Shot clock. Each person's own page enforces it first; others step in only if that page is gone.
   const now = useNow(1000), since = useRef({ key: "", at: 0 }), seen = useRef({})
@@ -125,7 +138,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   return <div className="play">{bar}
     <div className="info"><span>Stage {orb.stage + 1} · Orbit {orb.orbit + 1}/{S.orbits} · Board {st.hand + 1}/{S.seats}</span><span>Table {k + 1}</span>
       <span>This orbit <b className={tone(net)}>{signed(net)}</b></span>{prev && <span>{ord(prev.place)} · {pct(prev.pct)}</span>}</div>
-    {awayBar}{err && <div className="banner bad" role="alert">{err}</div>}
+    {alerts}{awayBar}{err && <div className="banner bad" role="alert">{err}</div>}
     <Table st={st} me={mySeat} auto={R.auto} reveal={reveal} />
     <div className="dock">
       {over ? <div className="result"><div><b>{h.winners.map((w) => (w === mySeat ? "You" : st.spec.seats[w].name)).join(" and ") || "Nobody"}</b> {h.winners.length > 1 ? "split" : h.winners[0] === mySeat ? "win" : "wins"} {h.pot}{h.showdown ? ` with ${article(h.names[h.winners[0]])}` : ""}</div>
