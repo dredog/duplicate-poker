@@ -22,6 +22,8 @@ export const boardsIn = (f) => f.stages.reduce((a, s) => a + s.orbits * s.seats,
 // Where each cut falls: one entry for every stage after the first, with the number of players who go through.
 export const cutsIn = (f) => f.stages.slice(1).map((s, i) => ({ stage: i, at: s.tables * s.seats }))
 export const orbitsIn = (f) => f.stages.reduce((a, s) => a + s.orbits, 0)
+// The most matchpoints each orbit can be worth, one entry per orbit: one for every other table.
+export const maxMps = (f) => f.stages.flatMap((s) => Array(s.orbits).fill(s.tables - 1))
 
 // Late entry: a newcomer takes over a bot's seat at the next orbit break. Change the two numbers to change the rule.
 export const LATE = { lastOrbit: 2, missedPct: 0.4 }

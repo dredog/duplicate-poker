@@ -16,7 +16,7 @@ export default function Standings({ rows, me, cuts = [], reveal, caption, awards
   const imps = rows.some((r) => r.imps != null), cols = 4 + !!imps + !!mp
   return <table className="stand">
     {caption && <caption>{caption}</caption>}
-    <thead><tr><th>#</th><th className="l">Player</th><th>Score</th>{imps && <th><abbr title="International Match Points, with the place they would give">IMPs</abbr></th>}<th>vs field</th>{mp && <th><abbr title="Masterpoints">MP</abbr></th>}</tr></thead>
+    <thead><tr><th>#</th><th className="l">Player</th><th>Score</th>{imps && <th><abbr title="International Match Points, with the place they would give">IMPs</abbr></th>}<th>vs field</th>{mp && <th><abbr title="Masterpoints earned">Master</abbr></th>}</tr></thead>
     <tbody>{rows.flatMap((r, i) => [
       <tr key={r.id} className={(r.id === me ? "me " : "") + (i >= first ? "below" : "")}>
         <td>{r.place}</td>

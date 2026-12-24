@@ -39,7 +39,7 @@ export function PracticeEnd({ res, me, t, onExit }) {
   return <Page wide onBack={onExit} back="Back to the lobby">
     <div className="over">Practice · Result</div>
     <h2>{my.place === 1 ? "You beat both bots with your cards" : `You finished ${ord(my.place)} of ${res.standings.length}`}</h2>
-    <div className="big"><b>{pct(my.pct)}</b><span>average matchpoints. The other two held your cards against the same Exploiters.</span></div>
+    <div className="big"><b>{pct(my.pct)}</b><span>overall score: your share of the possible matchpoints (MP). The other two held your cards against the same Exploiters.</span></div>
     <Standings rows={res.standings} me={me} />
     {rows.length > 0 && <><h3>Did your habits change?</h3>
       <table className="sits"><thead><tr><th className="l">Habit</th><th>Before</th><th>This time</th><th>Balanced</th></tr></thead>
