@@ -12,7 +12,7 @@ export default function Score({ orb, me, t, format, next, nextLabel, left, revea
   const st = orb.standings, my = st.find((r) => r.id === me), through = keep && my.place <= keep
   const order = [me, ...others.map((o) => o.id)]
   return <>
-    <div className="over">{t.name || format.name} · Stage {orb.stage + 1} of {format.stages.length}</div>
+    <div className="over">{t.name || format.name}{format.stages.length > 1 && ` · Stage ${orb.stage + 1} of ${format.stages.length}`}</div>
     <h2>Orbit {orb.orbit + 1} of {S.orbits}</h2>
     <div className="big"><b>{mpText(sc)}</b><span>out of {sc.of}{sc.missed ? ", for an orbit you missed" : <>: you beat {sc.beat} of the {sc.of} other {sc.of === 1 ? "player" : "players"} who held your cards{sc.tied ? ` and tied ${sc.tied}` : ""}</>}</span><p className={"imp-line " + tone(sc.imps)}>{impText(sc.imps)}{!sc.missed && sc.of > 1 ? ", the average of your comparisons" : ""}</p></div>
     <h3>Same seat, same cards, different tables</h3>
@@ -33,6 +33,6 @@ export default function Score({ orb, me, t, format, next, nextLabel, left, revea
     </div>
     <button className="b green full" onClick={next}>{nextLabel}{left != null ? ` (${left})` : ""}</button>
     <details open={lastOrbit}><summary>Full standings</summary><Standings rows={st} me={me} cuts={cutLines(format, orb.stage)} reveal={reveal} /></details>
-    <p className="note">MP are matchpoints: 1 for each player in your seat you beat, ½ for each tie. The overall score is a percentage: your share of the possible MP in each orbit, averaged over every orbit so far. Ties are split by “vs field”: big blinds won compared with the others in your seat. IMPs are a second score, added up over every orbit; they don't change places or the cut.</p>
+    <p className="note">MP are matchpoints: 1 for each player in your seat you beat, ½ for each tie. The overall score is a percentage: your share of the possible MP in each orbit, averaged over every orbit so far. Ties are split by “vs field”: big blinds won compared with the others in your seat. IMPs are a second score, added up over every orbit; they don't change places{format.stages.length > 1 && " or the cut"}.</p>
   </>
 }
