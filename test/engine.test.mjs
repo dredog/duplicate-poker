@@ -145,3 +145,19 @@ test("the most matchpoints in an orbit is one for every other table", async () =
   assert.deepEqual(maxMps(FORMATS.standard), [2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1])
   for (const f of Object.values(FORMATS)) assert.equal(maxMps(f).length, orbitsIn(f))
 })
+test("without a cut everyone plays every orbit, meets everyone and sits in each seat twice", () => {
+  const F = FORMATS.open, t = { id: "o", seed: "open", format: "open", stack: 1000, bots: 2, rev: "n" }, r = compute(t, {}, {})
+  assert.equal(boardsIn(F), 72); assert.deepEqual(cutsIn(F), []); assert.ok(r.done && r.standings.length === 18 && r.standings.every((x) => x.n === 12))
+  assert.deepEqual(r.standings.map((x) => x.id), r.orbits[11].standings.map((x) => x.id))
+  for (let a = 0; a < 18; a++) {
+    const met = {}, seats = {}
+    for (const o of r.orbits) { seats[o.score[a].seat] = (seats[o.score[a].seat] || 0) + 1; for (const b of o.plan[o.score[a].seat]) if (b !== a) met[b] = (met[b] || 0) + 1 }
+    assert.equal(Object.keys(met).length, 17); assert.ok(Object.values(met).every((n) => n <= 2)); assert.deepEqual(Object.values(seats), [2, 2, 2, 2, 2, 2])
+  }
+})
+test("moves and results from before a format change are left out", () => {
+  const t = { id: "v", seed: "rev", format: "open", stack: 1000, bots: 2, rev: "n", live: true }, slots = { 4: { name: "Ann", pid: "a", from: 0 } }
+  const w = compute(t, slots, {}).current.tables.find((x) => x.run.waiting), old = w.key.slice(1); assert.equal(w.key[0], "n")
+  assert.equal(compute(t, slots, { [old]: { [w.run.waiting.key]: "f" } }).current.tables.find((x) => x.run.waiting).run.waiting.key, w.run.waiting.key)
+  assert.equal(savedResult({ result: { final: "{}" } }, t), null); assert.ok(savedResult({ nresult: { final: "{}" } }, t))
+})

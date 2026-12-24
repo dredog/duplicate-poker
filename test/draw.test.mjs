@@ -28,10 +28,12 @@ test("every rotation has a full line-up whose first numbers meet more than chanc
 test("five people in a standard tournament are all compared, 13 times in all, and 9 of 10 pairs in the final", () => {
   const group = (k) => { const { compared: c } = meetings(MOVES[k]), v = pairsOf(lineup(MOVES[k]).slice(0, 5)).map(([x, y]) => c[x][y]); return [v.filter(Boolean).length, v.reduce((a, b) => a + b, 0)] }
   assert.deepEqual(group("3x6x6"), [10, 13]); assert.deepEqual(group("2x5x6"), [9, 9])
+  assert.deepEqual(group("3x6x12"), [10, 19])   // the format without a cut
 })
 // Seats in saved tournaments are worked out from these. If this fails, keep the old order for the old version instead of updating the value.
 test("the line-ups in use never change", () => {
   assert.equal(hash(["3x6x6", "2x5x6", "3x6x8", "2x5x8", "4x7x5", "3x6x5"].map((k) => lineup(MOVES[k]))), "40fba498f4ca4bf9")
+  assert.equal(hash(lineup(MOVES["3x6x12"])), "b674a204ff353907")
 })
 test("people get the best seats at the start, late, and again after the cut", () => {
   const t = { id: "d", seed: "draw2", format: "standard", stack: 1000, bots: PLANNED }, order = openSeats(t, {}), slots = {}
@@ -58,13 +60,15 @@ test("the draw after a cut seats everyone once, however many people are left", (
   }
 })
 // The draw and the results the site gave before the planned draw existed.
-test("tournaments from before the planned draw keep their random draw", () => {
-  const t = { id: "dec24-10pm", seed: "dec24-10pm-7f3a91", format: "standard", stack: 1000, bots: 2 }, slots = {}
+const before = (name, format, rev, want) => test(`before the planned draw, ${name} keeps its random draw`, () => {
+  const t = { id: "dec24-10pm", seed: "dec24-10pm-7f3a91", format, rev, stack: 1000, bots: 2 }, slots = {}
   openSeats(t, {}).slice(0, 5).forEach((i, k) => { slots[i] = person(k) })
   assert.deepEqual(Object.keys(slots), ["2", "3", "11", "13", "16"])
   const r = play(t, slots)
-  assert.equal(hash([r.orbits.map((o) => o.plan), r.standings.map((s) => [s.id, s.type, s.pct, s.diff, s.place])]), "bb693fcb5601034b")
+  assert.equal(hash([r.orbits.map((o) => o.plan), r.standings.map((s) => [s.id, s.type, s.pct, s.diff, s.place])]), want)
 })
+before("a standard tournament", "standard", "", "bb693fcb5601034b")
+before("the Dec 24 event", "open", "n", "159881e4830baab1")
 test("the first seat of every format is free to take", () => {
   for (const format in FORMATS) assert.equal(openSeats({ seed: "f", format, bots: PLANNED }, {}).length, FORMATS[format].size)
 })
