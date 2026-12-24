@@ -36,7 +36,7 @@ export default function Lobby({ name, setName, acct, onAccount, history, saved, 
   const event = (t) => <button key={t.id} className={"event" + (t.official ? "" : " made")} onClick={need(() => onOpen(t))}><span><b>{t.name}</b><small>{clockTime(t.startAt)} · {FORMATS[t.format].size} seats · {boardsIn(FORMATS[t.format])} boards</small></span><span className="go">{t.startAt > now ? <><Countdown to={t.startAt} /><small>open the lobby</small></> : <><b>Started</b><small>open</small></>}</span></button>
   return <Page>
     <h1>Duplicate Poker</h1><p className="tag-line">Same cards. Different decisions. Who plays them better?</p>
-    {acct?.name ? <div className="me"><span>Playing as <b>{acct.name}</b></span><button className="link inline" onClick={onAccount}>Account</button></div> : <>
+    {acct?.name ? <div className="whoami"><span>Playing as <b>{acct.name}</b></span><button className="link inline" onClick={onAccount}>Account</button></div> : <>
     <label className="field">Username<input id="name" value={name} maxLength={18} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
     {onAccount && <button className="link inline" onClick={onAccount}>{acct ? "Finish your account: choose a username" : "Sign in or create an account to keep your username"}</button>}</>}
     {r != null && <div className="rate"><div><b style={{ color: tier(r).color }}>{r}</b><small>{tier(r).name} rating</small></div><div><b>{history.length}</b><small>{history.length === 1 ? "tournament" : "tournaments"}</small></div><div><b>{ord(best)}</b><small>best finish</small></div></div>}
