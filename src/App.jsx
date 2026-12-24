@@ -73,9 +73,9 @@ export default function App() {
     const game = { t, me }; box.set("dp.solo", game); setSolo(game); go({ v: "solo" })
   }
   // One practice game is kept beside the ordinary game against bots.
-  const startPractice = (known) => {
+  const startPractice = (known, habits) => { // habits: enough hands to show the player what the bots know
     if (drill) localStore.drop(drill.t.id)
-    const t = { id: newId(), seed: newSeed(), name: "Practice", live: false, bots: BOTS, format: "practice", stack: 1000, known }
+    const t = { id: newId(), seed: newSeed(), name: "Practice", live: false, bots: BOTS, format: "practice", stack: 1000, known, habits }
     localStore.save(t); localStore.claim(t.id, 0, { name: name.trim(), pid: "me", from: 0 })
     const game = { t, me: 0 }; box.set("dp.practice", game); setDrill(game); go({ v: "drill" })
   }

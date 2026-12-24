@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { emptyStats, addStats, userKey } from "../engine/stats.js"
+import { emptyStats, addStats, userKey, TAG_HANDS } from "../engine/stats.js"
 import { emptyCoach, addCoach, advise, situations, SITS } from "../engine/coach.js"
 import { loadStats } from "../store/stats.js"
 import { Page, MiniCards, pct, signed, tone } from "./bits.jsx"
@@ -37,7 +37,6 @@ const CHART = [
   ["oLoose", "First in, played a hand the charts fold"], ["oTight", "First in, folded a hand the charts play"], ["limp", "First in, just called with a hand the charts raise"],
   ["dLoose", "Against a raise, played a hand the charts fold"], ["dTight", "Against a raise, folded a hand the charts play"],
 ]
-const NEED = 30
 
 export default function Coach({ name, onBack, onStats, onPractice }) {
   const user = userKey(name), [data, setData] = useState(null)
@@ -45,13 +44,14 @@ export default function Coach({ name, onBack, onStats, onPractice }) {
   if (!user) return <Page onBack={onBack}><h2>Your coach</h2><p className="sub">Enter a username in the lobby first. Your games are saved under it.</p></Page>
   if (!data) return <Page onBack={onBack}><h2>Your coach</h2><p className="sub">Loading…</p></Page>
   const rows = data.rows, stats = rows.reduce(addStats, emptyStats()), coach = rows.reduce((c, r) => addCoach(c, r.coach, { t: r.title || "Against bots" }), emptyCoach())
-  if (stats.hands < NEED) return <Page wide onBack={onBack}><h2>Your coach</h2><p className="sub">{stats.hands ? `${stats.hands} hands so far. ` : ""}Feedback starts at {NEED} hands, about half a tournament, and gets steadier after a few hundred.</p></Page>
-  const tips = advise(stats, coach), sits = situations(coach), spots = CHART.filter(([k]) => coach[k][1] >= 5)
+  // Tendencies wait for enough hands. How boards went against the same cards isn't a tendency, so it always shows.
+  const ready = stats.hands >= TAG_HANDS, tips = ready ? advise(stats, coach) : [], sits = situations(coach), spots = !ready ? [] : CHART.filter(([k]) => coach[k][1] >= 5)
   return <Page wide onBack={onBack}><h2>Your coach</h2>
-    <p className="sub">{name.trim()}, {stats.hands.toLocaleString("en-US")} hands. {stats.hands < 200 ? "These are first impressions. Expect them to move until you have a few hundred hands." : "Compared with the Balanced bot in this same game."}</p>
-    {tips.length ? <ol className="tips">{tips.map((a, i) => <Tip key={a.name} a={a} i={i} />)}</ol>
+    <p className="sub">{name.trim()}, {stats.hands.toLocaleString("en-US")} hands. {ready && "Compared with the Balanced bot in this same game."}</p>
+    {!ready ? <div className="where"><b>Your tendencies show after {TAG_HANDS} hands.</b><br />{TAG_HANDS - stats.hands} to go. Until then, see how you did against people with the same cards.</div>
+      : tips.length ? <ol className="tips">{tips.map((a, i) => <Tip key={a.name} a={a} i={i} />)}</ol>
       : <div className="where in"><b>No clear leaks yet.</b> Your numbers are close to the Balanced bot's, or there aren't enough hands to tell them apart.</div>}
-    {onPractice && <button className="b green full" onClick={onPractice}>Practice against bots that use this</button>}
+    {onPractice && <button className="b green full" onClick={onPractice}>{ready ? "Practice against bots that use this" : "Practice against bots that learn your habits"}</button>}
     {sits.length > 0 && <><h3>Same cards, different choices</h3>
       <p className="note">Everyone here held your exact cards in your exact seat, so this isn't about good or bad cards. The numbers are big blinds a board. Opponents still act differently, so small samples swing a lot.</p>
       <div className="scroll"><table className="sits"><thead><tr><th className="l">What happened</th><th>Boards</th><th>You gained</th><th>Balanced</th></tr></thead>

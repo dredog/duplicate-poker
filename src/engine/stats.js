@@ -110,7 +110,8 @@ export const isNewer = (a, b) => !b || (!b.place && a.hands >= b.hands && a.orbi
 // VPIP, PFR and aggression decide it, because they settle soonest and say the most about a player.
 // The cut-offs come from measuring the bots with these same stats at 5 to 7 players with an ante, where
 // everyone plays more hands than in the usual 6-max guides. `npm run types` prints the measurements.
-export const TAG_HANDS = 100
+// Hands needed before anything is said about a player's tendencies: the type tag, the coach's advice and practice.
+export const TAG_HANDS = 500
 export function playerType(s) {
   if (s.hands < TAG_HANDS) return null
   const vpip = statValue(s, "vpip") || 0, pfr = statValue(s, "pfr") || 0, limp = statValue(s, "limp") || 0, afq = statValue(s, "afq") ?? .45
