@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { compute, openSeats, botField, FORMATS, LATE, BOTS, boardsIn } from "../engine/tournament.js"
+import { compute, wholeField, openSeats, botField, FORMATS, LATE, BOTS, boardsIn } from "../engine/tournament.js"
 import { seatOf } from "../store/index.js"
 import Play from "./Play.jsx"
 import { PlayerTypes, useTypeName } from "./PlayerTag.jsx"
-import Standings from "./Standings.jsx"
+import Standings, { cutLines } from "./Standings.jsx"
 import { Page, Countdown, clockTime, useNow, pct } from "./bits.jsx"
 import { shape } from "./Lobby.jsx"
 import { AlertSwitch, useTurnAlerts } from "./Alerts.jsx"
@@ -45,7 +45,7 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
   if (t.bots > BOTS) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">This tournament needs the newest version of the game.</p><button className="b green full" onClick={() => location.reload()}>Reload the page</button></Page>
   if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || (slow ? "The tournament can't be reached yet. Still trying." : "Loading…")}</p></Page>
   if (begun && mine != null) return <Play t={t} data={data} store={store} me={+mine} alerts={alerts(true)} onExit={onExit} onFinish={(r) => onFinish(t, r, +mine)} />
-  if (res && (watching || !canLate || full)) return <Page wide onBack={onExit}><h2>{t.name}</h2><p className="sub">{res.done ? "This tournament is over." : `Orbit ${g + 1} is being played. ${full ? "Every seat is taken." : "Entry has closed."}`}</p><Standings rows={res.standings} reveal={res.done} keep={!res.done && F.stages[res.stage + 1] ? F.stages[res.stage + 1].tables * F.stages[res.stage + 1].seats : 0} /></Page>
+  if (res && (watching || !canLate || full)) return <Page wide onBack={onExit}><h2>{t.name}</h2><p className="sub">{res.done ? "This tournament is over." : `Orbit ${g + 1} is being played. ${full ? "Every seat is taken." : "Entry has closed."}`}</p><Standings rows={wholeField(res)} reveal={res.done} cuts={cutLines(F, res.stage, res.done)} /></Page>
   return <Page wide onBack={onExit}><div className="over">Live tournament</div><h2>{t.name}</h2>
     <div className="when">{begun ? <b>Under way, orbit {g + 1}</b> : now < t.startAt ? <><Countdown to={t.startAt} /><span>until {clockTime(t.startAt)}</span></> : <b>Starts when the first player sits down</b>}</div>
     <p className="sub">{shape(F)}. {boardsIn(F)} boards in all.</p>
