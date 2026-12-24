@@ -1,0 +1,13 @@
+rules_version = '2';
+// No logins yet, so anyone with the site can read and write the game data. These rules only limit it
+// to the documents the game uses. Paste them into Firebase console > Firestore Database > Rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /tourneys/{t} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['id', 'seed', 'format', 'startAt']) && request.resource.data.id == t;
+      match /slots/{s} { allow read, write: if true; }
+      match /logs/{l} { allow read, create, update: if true; }
+    }
+  }
+}

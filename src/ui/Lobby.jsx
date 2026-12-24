@@ -1,0 +1,47 @@
+import { useState } from "react"
+import { FORMATS, boardsIn, orbitsIn } from "../engine/tournament.js"
+import { rating, tier } from "../engine/rating.js"
+import { Page, Countdown, clockTime, useNow, pct, ord } from "./bits.jsx"
+
+const shape = (f) => f.stages.map((s) => `${s.tables} tables of ${s.seats} for ${s.orbits} orbits`).join(", then ")
+const Formats = ({ val, set }) => <div className="formats" role="radiogroup" aria-label="Length">{Object.entries(FORMATS).map(([k, f]) => <button key={k} role="radio" aria-checked={k === val} className={k === val ? "on" : ""} onClick={() => set(k)}><b>{f.name}</b><span>{f.size} players · {boardsIn(f)} boards</span><small>{shape(f)}</small></button>)}</div>
+const Stacks = ({ val, set }) => <div className="pick"><span>Stack each orbit</span>{[400, 600, 1000].map((v) => <button key={v} className={"chip " + (v === val ? "on" : "")} aria-pressed={v === val} onClick={() => set(v)}>{v / 10} bb</button>)}</div>
+
+export default function Lobby({ name, setName, history, saved, onSolo, onResume, live, store, onOpen, onCreate, onDefs }) {
+  const [mode, setMode] = useState(""), [fmt, setFmt] = useState("standard"), [stack, setStack] = useState(1000), [show, setShow] = useState(false), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
+  const [title, setTitle] = useState(""), [when, setWhen] = useState("5"), [at, setAt] = useState("")
+  const now = useNow(5000), r = rating(history), best = history.length ? Math.min(...history.map((h) => h.place)) : null
+  const need = (f) => () => { if (!name.trim()) { setMsg("Enter your name first."); document.getElementById("name")?.focus(); return } setMsg(""); f() }
+  const upcoming = live.filter((t) => t.startAt > now - 3 * 3600e3).sort((a, b) => a.startAt - b.startAt)
+  const create = async () => {
+    const startAt = when === "at" ? new Date(at).getTime() : Date.now() + when * 60e3
+    if (!(startAt > Date.now() - 60e3)) return setMsg("Pick a start time in the future.")
+    setBusy(true); try { await onCreate({ name: title.trim() || `${name.trim()}'s tournament`, format: fmt, stack, startAt, reveal: show }) } catch (e) { setMsg("Couldn't create it: " + (e.message || e.code || "no connection")) } setBusy(false)
+  }
+  if (mode === "solo") return <Page onBack={() => setMode("")}><h2>Play against bots</h2><Formats val={fmt} set={setFmt} /><Stacks val={stack} set={setStack} />
+    <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show each bot's player type while I play</label>
+    <button className="b green full" onClick={() => onSolo({ format: fmt, stack, reveal: show })}>Start with {FORMATS[fmt].size - 1} bots</button></Page>
+  if (mode === "create") return <Page onBack={() => setMode("")}><h2>Set up a live tournament</h2>
+    <label className="field">Name<input id="title" value={title} maxLength={40} placeholder={`${name.trim()}'s tournament`} onChange={(e) => setTitle(e.target.value)} /></label>
+    <Formats val={fmt} set={setFmt} /><Stacks val={stack} set={setStack} />
+    <div className="pick"><span>Starts</span>{[["5", "In 5 min"], ["15", "15 min"], ["30", "30 min"], ["60", "1 hour"], ["at", "Pick a time"]].map(([v, l]) => <button key={v} className={"chip " + (v === when ? "on" : "")} aria-pressed={v === when} onClick={() => setWhen(v)}>{l}</button>)}</div>
+    {when === "at" && <label className="field">Date and time<input id="startat" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>}
+    <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show each bot's player type during play</label>
+    <button className="b green full" disabled={busy} onClick={create}>{busy ? "Creating…" : "Create tournament"}</button>{msg && <p className="bad" role="alert">{msg}</p>}</Page>
+  return <Page>
+    <h1>Duplicate Poker</h1><p className="tag-line">Same cards. Different decisions. Who plays them better?</p>
+    <label className="field">Your name<input id="name" value={name} maxLength={18} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
+    {r != null && <div className="rate"><div><b style={{ color: tier(r).color }}>{r}</b><small>{tier(r).name} rating</small></div><div><b>{history.length}</b><small>{history.length === 1 ? "tournament" : "tournaments"}</small></div><div><b>{ord(best)}</b><small>best finish</small></div></div>}
+    {msg && <p className="bad" role="alert">{msg}</p>}
+    {store && upcoming.map((t) => <button key={t.id} className="event" onClick={need(() => onOpen(t))}><span><b>{t.name}</b><small>{clockTime(t.startAt)} · {FORMATS[t.format].size} seats · {boardsIn(FORMATS[t.format])} boards</small></span><span className="go">{t.startAt > now ? <><Countdown to={t.startAt} /><small>open the lobby</small></> : <><b>Started</b><small>open</small></>}</span></button>)}
+    {!store && <p className="sub">Looking for live tournaments…</p>}
+    {saved && <button className="b orange full" onClick={onResume}>Continue your {FORMATS[saved.format].name.toLowerCase()} tournament</button>}
+    <button className="b green full" onClick={need(() => setMode("solo"))}>Play against bots</button>
+    {store?.live && !store.readOnly && <button className="b blue full" onClick={need(() => setMode("create"))}>Set up a live tournament</button>}
+    <button className="b slate full" onClick={onDefs}>How it works, player types and charts</button>
+    {store && !store.live && <p className="note">Live tournaments need the shared server, which isn't set up on this copy. Anything you open here is saved in this browser only.</p>}
+    {store?.readOnly && <p className="note">You can watch live tournaments here. To play in one, ask the owner to invite you as an Editor.</p>}
+    {history.length > 0 && <details><summary>Your past tournaments</summary><ul className="same">{history.slice(0, 20).map((h, i) => <li key={i}><span>{h.name}<small>{new Date(h.date).toLocaleDateString()}</small></span><span>{ord(h.place)} of {h.of}</span><span>{pct(h.pct)}</span></li>)}</ul></details>}
+  </Page>
+}
+export { shape, orbitsIn }
