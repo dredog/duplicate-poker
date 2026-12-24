@@ -14,7 +14,8 @@ export function sendStats() {
     if (!store.live || store.readOnly) return
     for (const { sent, ...rec } of Object.values(mine())) {
       if (sent) continue
-      await store.stats.put(rec, isNewer)
+      // Refused: the username belongs to an account that isn't signed in here. Keep it for later and go on.
+      try { await store.stats.put(rec, isNewer) } catch (e) { if (e.code === "permission-denied") continue; throw e }
       const all = mine(), now = all[rec.id]
       // It may have moved on while it was being sent.
       if (now && now.at === rec.at) { now.sent = true; box.set(KEY, all) }

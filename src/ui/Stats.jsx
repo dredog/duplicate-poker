@@ -38,6 +38,6 @@ export default function Stats({ name, onBack }) {
       <p className="note">Dimmed numbers come from fewer than {FEW} chances, so they can still swing a lot. Hands where the clock or the autopilot acted for you, and hands everyone folded to you in the big blind, aren't counted.</p>
       <details><summary>Tournaments counted here</summary><ul className="same">{rows.slice(0, 30).map((r) => <li key={r.id}><span>{r.title || "Against bots"}<small>{new Date(r.at).toLocaleDateString()} · {r.hands} hands</small></span><span>{r.place ? `${ord(r.place)} of ${r.of}` : "not finished"}</span><span>{r.orbits ? pct(r.pct / r.orbits) : "–"}</span></li>)}</ul></details>
     </>}
-    <p className="note">Stats go by username, without a password. Two people using the same name share one set of stats.</p>
+    <p className="note">Stats go by username. Once a username has an account, only its owner can add to them. Without an account, two people using the same name share one set of stats.</p>
   </Page>
 }

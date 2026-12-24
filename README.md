@@ -39,6 +39,12 @@ npm run sim            # how each player type does over many hands
 
 Games against bots need no server and are saved in the browser.
 
+### Accounts
+Anyone can play with just a username. An account (email and password) reserves one username, and only that account can then play under it or add to its stats.
+Emails stay in Firebase Authentication; `names/` and `users/` in Firestore hold the username only. Usernames can't be changed.
+To switch accounts on: Firebase console, Authentication, Get started, enable **Email/Password**, then publish `firestore.rules`.
+Until both are done, sign-up says it isn't available or can't save a username, and playing without an account works as before.
+
 ### Admin view
 **Admin** at the bottom of the lobby lists every live tournament with its players, orbit scores and standings. The password is in `src/ui/Admin.jsx` and ships with the site, so it keeps the page out of the way but does not protect the data. The final result is saved with each tournament when it ends, so later engine changes don't alter it.
 
