@@ -16,7 +16,7 @@ your stack is compared with the players who sat in your seat, with your cards, a
 - **Score** is the average of your matchpoint percentages over all orbits, earlier stages included. Ties go to "vs field", your big blinds won against the average of the others in your seat.
 - Bots fill every seat nobody takes.
 - **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores 40% for each orbit missed. Both numbers are in `LATE` in `src/engine/tournament.js`.
-- **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit the Balanced bot takes over until you come back.
+- **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit a weaker stand-in bot takes over until you come back.
 
 ## Player stats
 
@@ -65,8 +65,10 @@ every device computes the same bot decisions. That also means someone who reads 
 is for friendly games, not for prizes.
 
 - `src/engine/orbit.js` one table: betting rules, side pots, busted players
-- `src/engine/bots.js` bot decisions: Luckless Poker charts before the flop, estimated ranges and pot odds after it
+- `src/engine/bots.js` bot decisions: opening charts before the flop, estimated ranges and pot odds after it
 - `src/engine/profiles.js` player types and how often each is drawn
+- `src/engine/charts.data.js` the Luckless Poker charts, and `src/engine/charts.tournament.js` the changes made to them from published tournament charts
+- **Changing the bots:** each tournament stores the bot version it was set up with (`bots`). Give any change to types, charts or bot decisions a new version in `profiles.js` and keep the old behaviour for the old number, or unfinished tournaments change while people are playing them. New tournaments must be created with `bots: BOTS`.
 - `src/engine/tournament.js` formats, scoring, cuts, late entry
 - `src/engine/movements.js` who sits where, made by `scripts/make-movements.mjs`
 - `src/engine/stats.js` what each player stat counts

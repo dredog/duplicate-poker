@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { SCHEDULED } from "./schedule.js"
 import { sharedStore, localStore, box, whoAmI } from "./store/index.js"
-import { openSeats, FORMATS } from "./engine/tournament.js"
+import { openSeats, FORMATS, BOTS } from "./engine/tournament.js"
 import Lobby from "./ui/Lobby.jsx"
 import Live from "./ui/Live.jsx"
 import Play from "./ui/Play.jsx"
@@ -40,7 +40,7 @@ export default function App() {
 
   const startSolo = (opt) => {
     if (solo) localStore.drop(solo.t.id)
-    const t = { id: newId(), seed: newSeed(), name: "", live: false, ...opt }, me = openSeats(t, {})[0]
+    const t = { id: newId(), seed: newSeed(), name: "", live: false, bots: BOTS, ...opt }, me = openSeats(t, {})[0]
     localStore.save(t); localStore.claim(t.id, me, { name: name.trim(), pid: "me", from: 0 })
     const game = { t, me }; box.set("dp.solo", game); setSolo(game); go({ v: "solo" })
   }
@@ -61,5 +61,5 @@ export default function App() {
   return <Lobby name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
     acct={acct} onAccount={store?.auth && account}
     onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })} onAdmin={() => go({ v: "admin" })}
-    onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />
+    onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), bots: BOTS, ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />
 }

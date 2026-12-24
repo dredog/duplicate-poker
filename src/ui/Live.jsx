@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { compute, openSeats, botField, FORMATS, LATE, boardsIn } from "../engine/tournament.js"
+import { compute, openSeats, botField, FORMATS, LATE, BOTS, boardsIn } from "../engine/tournament.js"
 import { seatOf } from "../store/index.js"
 import Play from "./Play.jsx"
 import { PlayerTypes, useTypeName } from "./PlayerTag.jsx"
@@ -38,6 +38,8 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
     } catch (e) { setErr("Couldn't save your seat: " + (e.message || e.code || "no connection")) }
     setBusy(false)
   }
+  // A page left open since before an update would work the bots out differently from everyone else.
+  if (t.bots > BOTS) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">This tournament needs the newest version of the game.</p><button className="b green full" onClick={() => location.reload()}>Reload the page</button></Page>
   if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || (slow ? "The tournament can't be reached yet. Still trying." : "Loading…")}</p></Page>
   if (begun && mine != null) return <Play t={t} data={data} store={store} me={+mine} onExit={onExit} onFinish={(r) => onFinish(t, r, +mine)} />
   if (res && (watching || !canLate || full)) return <Page wide onBack={onExit}><h2>{t.name}</h2><p className="sub">{res.done ? "This tournament is over." : `Orbit ${g + 1} is being played. ${full ? "Every seat is taken." : "Entry has closed."}`}</p><Standings rows={res.standings} reveal={res.done} keep={!res.done && F.stages[res.stage + 1] ? F.stages[res.stage + 1].tables * F.stages[res.stage + 1].seats : 0} /></Page>
