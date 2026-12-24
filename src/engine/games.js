@@ -24,7 +24,7 @@ export const dealsInOrbit = (t, o) => Math.min(GAME_SEATS, t.deals - o * GAME_SE
 // Seats are redrawn every orbit, the same way at every player's table.
 export function gameSpec(t, o) {
   const all = [{ id: "me", name: "You", type: "balanced", human: true }, ...t.opponents.map((b, i) => ({ id: i, name: b.name, type: b.type, human: false }))]
-  return { key: `${t.seed}|${o}`, seats: shuffle(all, rngFrom(`seat|${t.seed}|${o}`)), stack: t.stack, sb: SB, bb: BB, ante: ANTE, hands: dealsInOrbit(t, o) }
+  return { key: `${t.seed}|${o}`, seats: shuffle(all, rngFrom(`seat|${t.seed}|${o}`)), stack: t.stack, sb: SB, bb: BB, ante: ANTE, hands: dealsInOrbit(t, o), bots: t.bots }
 }
 export const mySeatIn = (st) => st.spec.seats.findIndex((s) => s.human)
 

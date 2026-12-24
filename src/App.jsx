@@ -10,6 +10,7 @@ import Game from "./ui/Game.jsx"
 import { CreateGame } from "./ui/Games.jsx"
 import Definitions from "./ui/Definitions.jsx"
 import Admin from "./ui/Admin.jsx"
+import { Page } from "./ui/bits.jsx"
 
 const newId = () => "t" + Math.random().toString(36).slice(2, 9)
 const newSeed = () => Math.random().toString(36).slice(2) + Date.now().toString(36)
@@ -43,14 +44,16 @@ export default function App() {
   }), [])
   const here = useRef(""); here.current = view.v === "game" ? view.t.id : ""
   const openGame = (t) => { here.current = t.id; setNotice(""); go({ v: "game", t }) }
+  const [opening, setOpening] = useState(() => isCode(location.hash.slice(1)))
   const openCode = async (code) => {
     let t = null
-    try { t = isCode(code) ? await store.get(code) : null } catch { return setNotice("Couldn't look up that game. Check your connection and try again.") }
+    try { t = isCode(code) ? await store.get(code) : null } catch { setOpening(false); return setNotice("Couldn't look up that game. Check your connection and try again.") }
+    setOpening(false)
     if (isGame(t)) openGame(t); else setNotice(`There's no game with the code ${code}.`)
   }
   useEffect(() => {
     if (!store) return
-    const open = () => { const c = location.hash.slice(1); if (isCode(c) && here.current !== c) openCode(c) }
+    const open = () => { const c = location.hash.slice(1); if (isCode(c) && here.current !== c) { setOpening(true); openCode(c) } }
     open(); addEventListener("hashchange", open); return () => removeEventListener("hashchange", open)
   }, [store]) // eslint-disable-line
 
@@ -74,6 +77,7 @@ export default function App() {
   if (view.v === "live" && store) return <Live key={view.t.id} t={view.t} store={store} pid={myId(store)} name={name} onFinish={finish} onExit={lobby} />
   if (view.v === "game" && store) return <Game key={view.t.id} t={view.t} store={store} pid={myId(store)} name={name} setName={setName} onProgress={keepGame} onExit={lobby} />
   if (view.v === "newgame") return <CreateGame name={name} onBack={lobby} onCreate={async (o) => { const t = makeGame({ id: newCode(), seed: newSeed(), by: name.trim(), startAt: Date.now(), ...o }); await store.create(t); openGame(t) }} />
+  if (opening) return <Page onBack={() => setOpening(false)}><p className="sub">Opening the game…</p></Page>
   return <Lobby games={games} myGames={myGames} onGame={openGame} onNewGame={() => go({ v: "newgame" })} onCode={openCode} notice={notice} name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
     onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })} onAdmin={() => go({ v: "admin" })}
     onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />

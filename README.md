@@ -27,7 +27,7 @@ An invite-only game opens from its link or its six-character code; it is unliste
 - Stacks reset every six deals. A deal count that doesn't divide by six ends with a shorter orbit, which counts in proportion to its deals.
 - Matchpoints compare you with everyone else who has played that orbit, so scores can move as more people play.
 - They are saved next to the tournaments in Firestore with `format: "game"`, so `firestore.rules` needs no change.
-- Every action is saved, the bots' included, and so are the bots' types. Changing the bots never alters hands already played, but people who play after the change meet bots that decide differently.
+- Every action is saved, the bots' included, and so are the bots' types. Changing the bots never alters hands already played.
 
 ## Running it
 
