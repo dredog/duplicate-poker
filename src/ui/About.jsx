@@ -1,0 +1,47 @@
+import { FORMATS, LATE, boardsIn, cutsIn, orbitsIn, scoreSeat } from "../engine/tournament.js"
+import { MP } from "../engine/masterpoints.js"
+import { Page, pct, signed, tone } from "./bits.jsx"
+
+// Two made-up orbits at three tables, scored by the same code as a real one. Your chips come first.
+const START = 1000
+const EXAMPLES = [
+  { title: "You win chips, but someone did better", chips: [1180, 1320, 870], say: "You finished 18 big blinds up. Table 2 won more with your cards and table 3 lost some, so it's an average score." },
+  { title: "You lose chips, but less than the others", chips: [850, 700, 620], say: "Your seat had bad cards all orbit. You lost the least with them, and that is a perfect score." },
+]
+function Example({ title, chips, say }) {
+  const [you] = scoreSeat(chips)
+  return <div><h4>{title}</h4>
+    <ul className="same">{chips.map((c, i) => { const d = chips[0] - c; return <li key={i} className={i ? "" : "me"}>
+      <span>{i ? `Your seat at table ${i + 1}` : "You, at table 1"}</span>
+      <span className="chips">{c.toLocaleString("en-US")}<small className={tone(c - START)}>{signed((c - START) / 10)} bb</small></span>
+      <span className={"res " + (i ? tone(d) : "")}>{i ? (d > 0 ? "1 pt" : d === 0 ? "½ pt" : "0 pts") : pct(you.pct)}</span></li> })}</ul>
+    <p>{say}</p></div>
+}
+
+export default function About({ onBack, onDefs, onMasterpoints }) {
+  const F = FORMATS.standard, [first, last] = F.stages, [cut] = cutsIn(F)
+  return <Page wide onBack={onBack}><div className="about"><h2>What are duplicate poker tournaments?</h2>
+    <p>They are No Limit Hold'em tournaments where every table is dealt the same cards. The player in your seat at each of the other tables gets the same hole cards as you, and the same flop, turn and river. You are scored against those players, so what counts is how well you play your cards, not how good they are.</p>
+
+    <h3>The format</h3>
+    <ol>
+      <li><b>Play an orbit.</b> An orbit is one deal for each seat at the table, so everyone has the button once. All stacks start equal and carry over from deal to deal, so you have to manage your stack.</li>
+      <li><b>Compare.</b> When the orbit ends, your chips are compared with those of the players who sat in your seat at the other tables.</li>
+      <li><b>Reset and move.</b> Stacks go back to even and you usually move to a new seat for the next orbit. If you lose all your chips, you are only out until then.</li>
+      <li><b>Make the cut.</b> After a set number of orbits, the players with the best scores go on to a smaller final stage. Scores carry over.</li>
+    </ol>
+    <p>In a {F.name.toLowerCase()} tournament, {F.size} players play {first.orbits} orbits at {first.tables} tables of {first.seats}. The top {cut.at} then play {last.orbits} more at {last.tables} tables of {last.seats}. That is {boardsIn(F)} deals. The number of deals is fixed, and blinds never go up.</p>
+    <div className="scroll"><table><thead><tr><th className="l">Tournament</th><th>Players</th><th>Cut to</th><th>Orbits</th><th>Deals</th></tr></thead>
+      <tbody>{Object.values(FORMATS).map((f) => <tr key={f.name}><td className="l">{f.name}</td><td>{f.size}</td><td>{cutsIn(f).map((c) => c.at).join(", then ")}</td><td>{orbitsIn(f)}</td><td>{boardsIn(f)}</td></tr>)}</tbody></table></div>
+    <p>Bots take any seats left empty. In a live tournament you have 30 seconds to act. You can join late until orbit {LATE.lastOrbit} is over, and each orbit you missed scores {pct(LATE.missedPct, 0)}.</p>
+
+    <h3>The scoring</h3>
+    <p>Each orbit is scored in matchpoints, as in duplicate bridge. You get 1 point for each player in your seat who finished with fewer chips than you, and ½ point for each tie. Your score is the share of the possible points you won.</p>
+    {EXAMPLES.map((e) => <Example key={e.title} {...e} />)}
+    <p>It doesn't matter how many chips you win or lose by. Beating someone by 5 chips is worth the same as beating them by 500.</p>
+    <p><b>Your tournament score</b> is the average of all your orbit scores, and 50% is average. The highest score after the last orbit wins. Players who miss a cut finish below everyone who made it.</p>
+    <p><b>Ties</b> are split by “vs field”: the big blinds you won, compared with the average of the others in your seat.</p>
+    <p><b>Masterpoints</b> are a lifetime total, as in bridge. The top {pct(MP.depth, 0)} in official tournaments can earn them if they have an account. <button className="link inline" onClick={onMasterpoints}>See how they are awarded</button></p>
+    <button className="b slate full" onClick={onDefs}>Player types, charts and poker terms</button>
+  </div></Page>
+}
