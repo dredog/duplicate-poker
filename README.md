@@ -38,6 +38,17 @@ where the cut-offs in `playerType` come from, so run it again after changing the
 
 Each tournament's counts are saved as played, not worked out again later, because changing the bots changes how old logs replay.
 
+## Masterpoints
+
+Official tournaments (`src/schedule.js`) award masterpoints to players with an account. The rules are in `src/engine/masterpoints.js` and follow the American Contract Bridge League's club games.
+
+- First place earns 0.20 for every four players, up to 2.50. Places two to five earn 70%, 50%, 35% and 20% of that, and lower places earn first place divided by their place. The top 40% of the field are paid. `level: "special"` doubles an event.
+- A bot, or a player without an account, counts as a quarter of a player when the field is sized. Bots keep their places and earn nothing.
+- An account must play at least half of its orbits itself, and counts once however many seats it took.
+- **After each official tournament** run `npm run award -- <tournament id>` and commit `src/awards.data.js`. It works the result out again, compares it with the saved one and checks who owns each username.
+- Totals come from that file only. Pages can write to the database, so nothing there is added to a total. Until a tournament is recorded, its awards show as waiting to be confirmed.
+- Player-created tournaments and stand-alone games award nothing, because anyone could set them up and fill them.
+
 ## Running it
 
 ```bash

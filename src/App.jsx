@@ -12,6 +12,7 @@ import Definitions from "./ui/Definitions.jsx"
 import Admin from "./ui/Admin.jsx"
 import Account from "./ui/Account.jsx"
 import Stats from "./ui/Stats.jsx"
+import Masterpoints from "./ui/Masterpoints.jsx"
 import { PlayerTypes } from "./ui/PlayerTag.jsx"
 import { sendStats } from "./store/stats.js"
 import { Page } from "./ui/bits.jsx"
@@ -80,6 +81,7 @@ export default function App() {
 
   if (view.v === "defs") return <Definitions onBack={lobby} />
   if (view.v === "admin") return <Admin store={store} onBack={lobby} />
+  if (view.v === "masterpoints") return <Masterpoints store={store} acct={acct} onAccount={store?.auth && account} onBack={lobby} />
   if (view.v === "stats") return <Stats name={name} onBack={lobby} />
   if (view.v === "account" && store?.auth) return <Account auth={store.auth} acct={acct} guest={guest} onBack={lobby} />
   if (view.v === "solo" && solo) return <Solo key={solo.t.id} game={solo} onFinish={finish} onExit={lobby} />
@@ -89,6 +91,6 @@ export default function App() {
   if (opening) return <Page onBack={() => setOpening(false)}><p className="sub">Opening the game…</p></Page>
   return <Lobby games={games} myGames={myGames} onGame={openGame} onNewGame={() => go({ v: "newgame" })} onCode={openCode} notice={notice} name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
     acct={acct} onAccount={store?.auth && account}
-    onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })} onAdmin={() => go({ v: "admin" })}
+    onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })} onMasterpoints={() => go({ v: "masterpoints" })} onAdmin={() => go({ v: "admin" })}
     onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), bots: BOTS, ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />
 }

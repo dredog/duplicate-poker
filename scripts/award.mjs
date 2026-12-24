@@ -1,0 +1,49 @@
+// Records the masterpoints of a finished official tournament in src/awards.data.js:  npm run award -- <tournament id>
+// The database can be written to by any page, so the result is worked out again from the saved actions and must
+// agree with the result saved when the tournament ended. Look the list over before committing it.
+import fs from "node:fs"
+import { SCHEDULED } from "../src/schedule.js"
+import { AWARDS } from "../src/awards.data.js"
+import { compute } from "../src/engine/tournament.js"
+import { savedResult } from "../src/engine/result.js"
+import { eventAwards } from "../src/engine/masterpoints.js"
+
+const stop = (why) => { console.error(why); process.exit(1) }
+const id = process.argv[2], found = SCHEDULED.find((x) => x.id === id)
+if (!found) stop(`Usage: npm run award -- <tournament id>. Official tournaments: ${SCHEDULED.map((x) => x.id).join(", ")}`)
+if (AWARDS.some((e) => e.id === id)) stop(`${id} is already recorded. To redo it, delete its entry in src/awards.data.js first.`)
+try { process.loadEnvFile() } catch { /* the variables may be set already */ }
+const { VITE_FIREBASE_PROJECT_ID: project, VITE_FIREBASE_API_KEY: key, FIRESTORE_EMULATOR_HOST: emu } = process.env
+if (!project || !key) stop("Set VITE_FIREBASE_PROJECT_ID and VITE_FIREBASE_API_KEY, for example in .env.")
+
+const value = (f) => ("mapValue" in f ? fields(f.mapValue.fields) : "integerValue" in f ? Number(f.integerValue) : Object.values(f)[0])
+const fields = (o = {}) => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, value(f)]))
+async function read(path) {
+  const r = await fetch(`${emu ? "http://" + emu : "https://firestore.googleapis.com"}/v1/projects/${project}/databases/(default)/documents/${path}?key=${key}&pageSize=300`)
+  if (r.status === 404) return null
+  if (!r.ok) stop(`The database answered ${r.status} for ${path}.`)
+  return r.json()
+}
+const all = async (path) => Object.fromEntries(((await read(path))?.documents || []).map((d) => [d.name.split("/").pop(), fields(d.fields)]))
+
+const t = { ...found, official: true, live: true }
+const [slots, raw] = await Promise.all([all(`tourneys/${id}/slots`), all(`tourneys/${id}/logs`)])
+const logs = Object.fromEntries(Object.entries(raw).map(([k, d]) => [k, d.acts || {}]))
+if (Date.now() < t.startAt || !Object.keys(slots).length) stop("This tournament hasn't been played.")
+const res = compute(t, slots, logs)
+if (!res.done) stop("This tournament isn't finished.")
+const kept = savedResult(logs), order = (rows) => rows.map((r) => r.id).join()
+if (kept && order(kept.rows) !== order(res.standings)) stop("The saved result and the saved actions disagree, so nothing was recorded. Either one was tampered with, or the bots or scoring changed since it was played.")
+if (!kept) console.log("Note: no result was saved when it ended, so there was nothing to compare with.")
+
+const { accounts, rows } = eventAwards(t, slots, res)
+for (const r of rows) {
+  const owner = await read(`names/${encodeURIComponent(r.user)}`)
+  if (fields(owner?.fields).uid !== r.uid) stop(`${r.name} (place ${r.place}) played under a username their account doesn't own. Nothing was recorded.`)
+}
+const entry = { id, name: t.name, at: t.startAt, of: res.standings.length, accounts, rows: rows.map(({ user, name, place, mp }) => ({ user, name, place, mp })) }
+const file = new URL("../src/awards.data.js", import.meta.url), head = fs.readFileSync(file, "utf8").split("export const")[0]
+fs.writeFileSync(file, head + "export const AWARDS = [\n" + [...AWARDS, entry].map((e) => "  " + JSON.stringify(e) + ",\n").join("") + "]\n")
+console.log(`${t.name}: ${accounts} of ${entry.of} seats had an account.`)
+for (const r of rows) console.log(`  ${r.place}. ${r.name}  ${r.mp.toFixed(2)}`)
+if (!rows.length) console.log("  Nobody with an account finished in a paid place.")
