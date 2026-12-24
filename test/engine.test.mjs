@@ -4,6 +4,9 @@ import { evaluate, rngFrom, shuffle, newDeck, handName, deal } from "../src/engi
 import { createOrbit, startHand, act, legal } from "../src/engine/orbit.js"
 import { decide, drawOuts, handPct } from "../src/engine/bots.js"
 import { compute, FORMATS, runTable, boardsIn, actKey, openSeats, LATE } from "../src/engine/tournament.js"
+import { TYPES, STANDIN, BOTS, typeName, drawTypes } from "../src/engine/profiles.js"
+import { CHARTS2, hands } from "../src/engine/charts.tournament.js"
+import { createHash } from "node:crypto"
 import { packResult, savedResult } from "../src/engine/result.js"
 
 // The old app's evaluator, kept here as an independent check.
@@ -99,4 +102,30 @@ test("a finished tournament's kept result matches and survives in the log", () =
   assert.deepEqual(kept.rows.map((r) => [r.id, r.place, r.pct]), res.standings.map((r) => [r.id, r.place, r.pct]))
   assert.deepEqual(compute(t, {}, logs).standings, res.standings)   // the extra entry changes nothing in play
   assert.equal(savedResult({}), null)
+})
+// A tournament without a bot version was set up before versions existed and must keep its exact results.
+// If one of these fails, a change reached the old bots: give the change a new version instead of updating the value.
+test("tournaments from before bot versions keep their results", () => {
+  const sum = (r) => createHash("sha256").update(JSON.stringify(r.standings.map((s) => [s.id, s.type, s.pct, s.diff, s.place]))).digest("hex").slice(0, 16)
+  assert.equal(sum(compute(T("three", "gold-three"), {}, {})), "547f5aef660f4292")
+  // One person who times out and is then played by the old stand-in, Balanced.
+  const t = T("standard", "gold-standard"), id = openSeats(t, {})[0], slots = { [id]: { name: "Ann", pid: "a", from: 0 } }, logs = {}, cache = {}
+  let r; while (!(r = compute(t, slots, logs, cache)).done) { const w = r.current.tables.find((x) => !x.run.done); (logs[w.key] = logs[w.key] || {})[w.run.waiting.key] = w.run.outs[id] ? "A" : "t" }
+  assert.equal(sum(r), "3adf35a9798b8add")
+})
+test("new tournaments never draw Fit or Fold or the stand-in, and draw Balanced most", () => {
+  assert.ok(!("fit" in TYPES) && !(STANDIN in TYPES)); assert.equal(typeName("fit"), "Fit or Fold")
+  const n = {}; for (let i = 0; i < 300; i++) drawTypes(18, rngFrom("d" + i), BOTS).forEach((k) => { n[k] = (n[k] || 0) + 1 })
+  assert.deepEqual(Object.keys(n).sort(), Object.keys(TYPES).sort())
+  const order = Object.keys(n).sort((a, b) => n[b] - n[a]); assert.equal(order[0], "balanced"); assert.deepEqual(order.slice(1, 4).sort(), ["maniac", "nit", "station"])
+})
+test("someone away is played by the stand-in in new tournaments", () => {
+  const seats = spec("away").seats.map((s) => ({ ...s, human: s.id === 3 })), run = (o) => runTable({ ...spec("away"), seats, ...o }, {}, { 3: true }).st.results
+  const as = (type, o) => runTable({ ...spec("away"), seats: seats.map((s) => ({ ...s, human: false, type: s.id === 3 ? type : s.type })), ...o }, {}, {}).st.results
+  assert.deepEqual(run({ bots: BOTS }), as(STANDIN, { bots: BOTS })); assert.deepEqual(run({}), as("balanced", {}))
+})
+test("charts are complete and never add up to more than 100%", () => {
+  assert.equal(hands("22+").size, 13); assert.equal(hands("A2s+").size, 12); assert.equal(hands("KTo+").size, 3); assert.equal(hands("A2s-A7s").size, 6); assert.equal(hands("55-66,98s").size, 3)
+  for (const k in CHARTS2) { const [r, c] = CHARTS2[k]; assert.equal(r.length, 169, k); assert.equal(c.length, 169, k); for (let i = 0; i < 169; i++) assert.ok(r.charCodeAt(i) + c.charCodeAt(i) - 130 <= 20, k + i) }
+  for (const s of ["UTG+1", "LJ", "HJ", "CO", "BTN", "SB"]) for (const d of [10, 20, 40, 100]) assert.ok(CHARTS2[`${d}|open|${s}`])
 })

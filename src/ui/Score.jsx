@@ -1,5 +1,5 @@
 import { seatName } from "../engine/orbit.js"
-import { TYPES } from "../engine/profiles.js"
+import { typeName } from "../engine/profiles.js"
 import { MiniCards, signed, pct, tone, ord } from "./bits.jsx"
 import Standings from "./Standings.jsx"
 
@@ -19,7 +19,7 @@ export default function Score({ orb, me, t, format, next, nextLabel, left, revea
     <ul className="same">{rows.map((r) => {
       const d = mine.chips - r.chips
       return <li key={r.id} className={r.id === me ? "me" : ""}>
-        <span>{r.id === me ? "You" : r.name}<small>Table {r.k + 1}{reveal && !r.type.human ? " · " + TYPES[r.type.type].name : ""}</small></span>
+        <span>{r.id === me ? "You" : r.name}<small>Table {r.k + 1}{reveal && !r.type.human ? " · " + typeName(r.type.type) : ""}</small></span>
         <span className="chips">{r.chips.toLocaleString("en-US")}<small className={tone(r.chips - t.stack)}>{signed((r.chips - t.stack) / 10, 1)} bb</small></span>
         <span className={"res " + (r.id === me ? "" : tone(d))}>{r.id === me ? "" : d > 0 ? "1 pt" : d === 0 ? "½ pt" : "0 pts"}</span></li>
     })}</ul>

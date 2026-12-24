@@ -4,7 +4,8 @@ import { MOVES } from "./movements.js"
 import { rngFrom, shuffle } from "./cards.js"
 import { createOrbit, startHand, act } from "./orbit.js"
 import { decide } from "./bots.js"
-import { drawTypes, BOT_NAMES } from "./profiles.js"
+import { drawTypes, BOT_NAMES, BOTS, STANDIN } from "./profiles.js"
+export { BOTS }
 
 export const SB = 5, BB = 10, ANTE = 10
 export const FORMATS = {
@@ -18,9 +19,9 @@ export const orbitsIn = (f) => f.stages.reduce((a, s) => a + s.orbits, 0)
 // Late entry: a newcomer takes over a bot's seat at the next orbit break. Change the two numbers to change the rule.
 export const LATE = { lastOrbit: 2, missedPct: 0.4 }
 
-// t: { id, seed, format, stack }.  Every seat starts as a bot; people take seats over.
+// t: { id, seed, format, stack, bots }. `bots` is the bot version, see profiles.js.  Every seat starts as a bot; people take seats over.
 export function botField(t) {
-  const n = FORMATS[t.format].size, r = rngFrom("field|" + t.seed), names = shuffle(BOT_NAMES.slice(), r), types = drawTypes(n, r)
+  const n = FORMATS[t.format].size, r = rngFrom("field|" + t.seed), names = shuffle(BOT_NAMES.slice(), r), types = drawTypes(n, r, t.bots || 1)
   return Array.from({ length: n }, (_, i) => ({ name: names[i % names.length], type: types[i] }))
 }
 export function openSeats(t, slots) {
@@ -33,9 +34,9 @@ export const actKey = (st) => `h${st.hand}_${st.k}`
 export const isBot = (seat, auto) => !seat.human || !!auto[seat.id]
 export const botAct = (st, auto) => {
   const seat = st.spec.seats[st.toAct]
-  // A person who has stepped away is played by the Balanced bot.
+  // A person who has stepped away is played by a weaker bot (by Balanced in version 1).
   if (!seat.human) return decide(st)
-  const held = seat.type; seat.type = "balanced"; const a = decide(st); seat.type = held; return a
+  const held = seat.type; seat.type = st.spec.bots >= 2 ? STANDIN : "balanced"; const a = decide(st); seat.type = held; return a
 }
 // Play an action nobody chose, and mark it so that player stats leave it out.
 const actFor = (st, a) => { act(st, a); st.hist[st.hist.length - 1].auto = true }
@@ -88,7 +89,7 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
       const tables = [], runs = []
       for (let k = 0; k < S.tables; k++) {
         const seats = plan.map((row) => { const p = players[row[k]], human = p.human && p.from <= g; return { id: p.id, name: human ? p.name : p.bot.name, type: p.type, human } })
-        const spec = { key: `${t.seed}|${g}`, seats, stack: t.stack || 1000, sb: SB, bb: BB, ante: ANTE, hands: S.seats }
+        const spec = { key: `${t.seed}|${g}`, seats, stack: t.stack || 1000, sb: SB, bb: BB, ante: ANTE, hands: S.seats, bots: t.bots || 1 }
         const acts = logs[tableKey(g, k)] || {}
         const sig = seats.map((s) => s.id + (s.human ? (auto[s.id] ? "a" : "h") : "b")).join() + (seats.some((s) => s.human && !auto[s.id]) ? JSON.stringify(acts) : "")
         const ck = tableKey(g, k); let hit = cache[ck]

@@ -1,4 +1,4 @@
-import { TYPES } from "../engine/profiles.js"
+import { typeName } from "../engine/profiles.js"
 import { PersonTag } from "./PlayerTag.jsx"
 import { pct, signed, tone } from "./bits.jsx"
 // One line per player. `keep` draws the cut line under that place.
@@ -10,7 +10,7 @@ export default function Standings({ rows, me, keep, reveal, caption }) {
     <tbody>{rows.flatMap((r, i) => [
       <tr key={r.id} className={(r.id === me ? "me " : "") + (line && i >= keep ? "below" : "")}>
         <td>{r.place}</td>
-        <td className="l">{r.id === me ? "You" : r.name}{r.human ? <PersonTag name={r.name} /> : reveal ? <em className="tag">{r.typeName || TYPES[r.type]?.name || r.type}</em> : null}</td>
+        <td className="l">{r.id === me ? "You" : r.name}{r.human ? <PersonTag name={r.name} /> : reveal ? <em className="tag">{r.typeName || typeName(r.type)}</em> : null}</td>
         <td><b>{r.n ? pct(r.pct) : "–"}</b></td>
         <td className={tone(r.diff)}>{r.n ? signed(r.diff, 1) + " bb" : "–"}</td>
       </tr>,
