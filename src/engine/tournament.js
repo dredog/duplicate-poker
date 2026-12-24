@@ -1,0 +1,128 @@
+// A whole tournament worked out from its settings, who holds which seat, and the actions people took.
+// Bots never need saving: their play is recomputed the same way everywhere.
+import { MOVES } from "./movements.js"
+import { rngFrom, shuffle } from "./cards.js"
+import { createOrbit, startHand, act } from "./orbit.js"
+import { decide } from "./bots.js"
+import { drawTypes, BOT_NAMES } from "./profiles.js"
+
+export const SB = 5, BB = 10, ANTE = 10
+export const FORMATS = {
+  standard: { name: "Standard", size: 18, stages: [{ tables: 3, seats: 6, orbits: 6 }, { tables: 2, seats: 5, orbits: 6 }] },
+  long: { name: "Long", size: 18, stages: [{ tables: 3, seats: 6, orbits: 8 }, { tables: 2, seats: 5, orbits: 8 }] },
+  three: { name: "Three-stage", size: 28, stages: [{ tables: 4, seats: 7, orbits: 5 }, { tables: 3, seats: 6, orbits: 5 }, { tables: 2, seats: 5, orbits: 6 }] },
+}
+export const boardsIn = (f) => f.stages.reduce((a, s) => a + s.orbits * s.seats, 0)
+export const orbitsIn = (f) => f.stages.reduce((a, s) => a + s.orbits, 0)
+
+// Late entry: a newcomer takes over a bot's seat at the next orbit break. Change the two numbers to change the rule.
+export const LATE = { lastOrbit: 2, missedPct: 0.4 }
+
+// t: { id, seed, format, stack }.  Every seat starts as a bot; people take seats over.
+export function botField(t) {
+  const n = FORMATS[t.format].size, r = rngFrom("field|" + t.seed), names = shuffle(BOT_NAMES.slice(), r), types = drawTypes(n, r)
+  return Array.from({ length: n }, (_, i) => ({ name: names[i % names.length], type: types[i] }))
+}
+export function openSeats(t, slots) {
+  const n = FORMATS[t.format].size
+  return shuffle(Array.from({ length: n }, (_, i) => i), rngFrom("draw|" + t.seed)).filter((i) => !slots[i])
+}
+export const tableKey = (g, t) => `o${g}t${t}`
+export const actKey = (st) => `h${st.hand}_${st.k}`
+
+export const isBot = (seat, auto) => !seat.human || !!auto[seat.id]
+export const botAct = (st, auto) => {
+  const seat = st.spec.seats[st.toAct]
+  // A person who has stepped away is played by the Balanced bot.
+  if (!seat.human) return decide(st)
+  const held = seat.type; seat.type = "balanced"; const a = decide(st); seat.type = held; return a
+}
+// Values in the action log: an action, "t" (clock ran out: check or fold) or "A" (clock ran out again: autopilot).
+export function applyLogged(st, v, auto, outs) {
+  const id = st.spec.seats[st.toAct].id
+  if (v === "A") { auto[id] = true; act(st, botAct(st, auto)); return }
+  if (v === "t") { outs[id] = (outs[id] || 0) + 1; act(st, "f"); return }
+  act(st, String(v))
+}
+// Play a table forward as far as the log allows.
+export function runTable(spec, acts, startAuto) {
+  const st = createOrbit(spec), auto = { ...startAuto }, outs = {}
+  while (!st.done) {
+    if (st.phase !== "play") { startHand(st); continue }
+    const seat = spec.seats[st.toAct]
+    if (isBot(seat, auto)) { act(st, botAct(st, auto)); continue }
+    const v = acts[actKey(st)]
+    if (v === undefined) return { st, auto, outs, done: false, waiting: { key: actKey(st), id: seat.id, name: seat.name } }
+    applyLogged(st, v, auto, outs)
+  }
+  return { st, auto, outs, done: true }
+}
+
+export function scoreSeat(chips) { // one seat, one entry per table
+  return chips.map((c, i) => {
+    const others = chips.filter((_, j) => j !== i)
+    const beat = others.filter((o) => c > o).length, tied = others.filter((o) => c === o).length
+    return { beat, tied, of: others.length, pct: (beat + tied / 2) / others.length, diff: (c - others.reduce((a, b) => a + b, 0) / others.length) / BB }
+  })
+}
+
+// slots: { seatNumber: { name, pid, from, back } }   logs: { "o0t1": { h0_3: "c", ... } }
+// cache: any object kept between calls.
+export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
+  const F = FORMATS[t.format], bots = cache.bots || (cache.bots = botField(t))
+  const players = bots.map((b, id) => {
+    const h = slots[id]
+    return { id, name: h ? h.name : b.name, human: !!h, pid: h ? h.pid : null, from: h ? h.from || 0 : null, type: b.type, bot: b, pct: [], diff: 0, out: null }
+  })
+  const orbits = []; let field = players.map((p) => p.id), g = 0, auto = {}, autoAt = {}
+  for (let sI = 0; sI < F.stages.length; sI++) {
+    const S = F.stages[sI], mv = MOVES[`${S.tables}x${S.seats}x${S.orbits}`]
+    const seatOrder = shuffle(field.slice(), rngFrom(`seat|${t.seed}|${sI}`))
+    for (let o = 0; o < S.orbits; o++, g++) {
+      const plan = mv[o].map((row) => row.map((x) => seatOrder[x])), base = { g, stage: sI, orbit: o, plan, S }
+      // Back from being away: manual play resumes at the orbit named in the seat.
+      for (const id in auto) { const b = slots[id] && slots[id].back; if (b != null && b > autoAt[id] && b <= g) delete auto[id] }
+      if (g >= stopAt) return { done: false, preview: base, players, orbits, field, g, stage: sI, orbit: o, auto, standings: rank(players, field) }
+      const tables = [], runs = []
+      for (let k = 0; k < S.tables; k++) {
+        const seats = plan.map((row) => { const p = players[row[k]], human = p.human && p.from <= g; return { id: p.id, name: human ? p.name : p.bot.name, type: p.type, human } })
+        const spec = { key: `${t.seed}|${g}`, seats, stack: t.stack || 1000, sb: SB, bb: BB, ante: ANTE, hands: S.seats }
+        const acts = logs[tableKey(g, k)] || {}
+        const sig = seats.map((s) => s.id + (s.human ? (auto[s.id] ? "a" : "h") : "b")).join() + (seats.some((s) => s.human && !auto[s.id]) ? JSON.stringify(acts) : "")
+        const ck = tableKey(g, k); let hit = cache[ck]
+        if (!hit || hit.sig !== sig) hit = cache[ck] = { sig, run: runTable(spec, acts, auto), spec }
+        tables.push(hit); runs.push(hit.run)
+      }
+      const cur = { ...base, tables: tables.map((x, k) => ({ key: tableKey(g, k), spec: x.spec, run: x.run })), startAuto: { ...auto } }
+      if (!runs.every((r) => r.done)) return { done: false, current: cur, players, orbits, field, g, stage: sI, orbit: o, auto, standings: rank(players, field) }
+      // Score each seat across the tables.
+      cur.score = {}
+      plan.forEach((row, s) => {
+        const chips = runs.map((r) => r.st.chips[s]), sc = scoreSeat(chips)
+        row.forEach((id, k) => {
+          const p = players[id], missed = p.human && p.from > g
+          const x = { ...sc[k], seat: s, table: k, chips: chips[k], missed }
+          if (missed) { x.pct = LATE.missedPct; x.diff = 0 }
+          cur.score[id] = x; p.pct.push(x.pct); p.diff += x.diff
+        })
+      })
+      const next = {}
+      runs.forEach((r) => { for (const id in r.auto) { next[id] = true; if (!(id in auto)) autoAt[id] = g } })
+      auto = next
+      cur.standings = rank(players, field)
+      orbits.push(cur)
+    }
+    const order = rank(players, field), keep = sI + 1 < F.stages.length ? F.stages[sI + 1].tables * F.stages[sI + 1].seats : 0
+    order.forEach((r, i) => { if (i >= keep) players[r.id].out = { stage: sI, place: i + 1 } })
+    field = order.slice(0, keep).map((r) => r.id)
+  }
+  const final = players.slice().sort((a, b) => a.out.place - b.out.place).map((p) => row(p, p.out.place))
+  return { done: true, players, orbits, g, standings: final, stage: F.stages.length - 1, auto }
+}
+const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0)
+const row = (p, place) => ({ id: p.id, name: p.name, human: p.human, pid: p.pid, type: p.type, pct: avg(p.pct), diff: p.diff, n: p.pct.length, last: p.pct[p.pct.length - 1], place, out: p.out })
+// Highest average matchpoint score first. Ties go to the better total against the field in big blinds.
+export function rank(players, field) {
+  const rs = field.map((id) => row(players[id], 0)).sort((a, b) => Math.round((b.pct - a.pct) * 1e9) || b.diff - a.diff || a.id - b.id)
+  rs.forEach((r, i) => { r.place = i + 1 }); return rs
+}

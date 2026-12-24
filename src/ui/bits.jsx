@@ -1,0 +1,29 @@
+import { useEffect, useState } from "react"
+import { RANK_CH, SUIT_CH } from "../engine/cards.js"
+
+// ─── Sounds ───
+let ctxA = null
+const audio = () => (ctxA = ctxA || new (window.AudioContext || window.webkitAudioContext)())
+export function playDing() { try { const c = audio(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.connect(g); g.connect(c.destination); o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1174, t + .08); g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.start(t); o.stop(t + .3) } catch { /* no sound */ } }
+export function playChips() { try { const c = audio(); for (let i = 0; i < 5; i++) { const t = c.currentTime + i * .04 + Math.random() * .02, b = c.createBuffer(1, c.sampleRate * .03, c.sampleRate), d = b.getChannelData(0); for (let j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * .15; const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 3000 + Math.random() * 3000; f.Q.value = 2; s.buffer = b; s.connect(f); f.connect(g); g.connect(c.destination); g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + .06); s.start(t) } } catch { /* no sound */ } }
+
+const face = (c) => { const r = RANK_CH[c >> 2]; return r === "T" ? "10" : r }
+const red = (c) => (c & 3) === 1 || (c & 3) === 2
+export function Card({ c, down, size = "m", gold }) {
+  if (down) return <span className={`card back ${size}`} aria-hidden="true" />
+  return <span className={`card ${size} ${red(c) ? "red" : ""} ${gold ? "gold" : ""}`} aria-label={face(c) + SUIT_CH[c & 3]}><b>{face(c)}</b><i>{SUIT_CH[c & 3]}</i></span>
+}
+export const MiniCards = ({ cs }) => <span className="mini">{cs.map((c) => <span key={c} className={red(c) ? "r" : ""}>{face(c)}{SUIT_CH[c & 3]}</span>)}</span>
+
+export const signed = (n, d = 0) => { const v = +n.toFixed(d), z = v === 0 ? 0 : v; return (z > 0 ? "+" : z < 0 ? "−" : "") + Math.abs(z).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) }
+export const pct = (x, d = 1) => (x * 100).toFixed(d).replace(/\.0$/, "") + "%"
+export const tone = (n) => (n > 0 ? "up" : n < 0 ? "dn" : "")
+export const ord = (n) => { const t = n % 100; return n + (t > 10 && t < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th") }
+export const clockTime = (ms) => new Date(ms).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+
+export function useNow(every = 1000) { const [n, set] = useState(Date.now()); useEffect(() => { const i = setInterval(() => set(Date.now()), every); return () => clearInterval(i) }, [every]); return n }
+export function Countdown({ to }) {
+  const s = Math.max(0, Math.ceil((to - useNow()) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, z = (n) => String(n).padStart(2, "0")
+  return <span className="count">{h > 0 ? h + ":" : ""}{z(m)}:{z(s % 60)}</span>
+}
+export const Page = ({ children, wide, onBack, back = "Back" }) => <main className="page"><div className={"panel" + (wide ? " wide" : "")}>{children}{onBack && <button className="link" onClick={onBack}>← {back}</button>}</div></main>

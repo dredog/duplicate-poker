@@ -1,0 +1,94 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { evaluate, rngFrom, shuffle, newDeck, handName, deal } from "../src/engine/cards.js"
+import { createOrbit, startHand, act, legal } from "../src/engine/orbit.js"
+import { decide, drawOuts, handPct } from "../src/engine/bots.js"
+import { compute, FORMATS, runTable, boardsIn, actKey, openSeats, LATE } from "../src/engine/tournament.js"
+
+// The old app's evaluator, kept here as an independent check.
+const rank5 = (cards) => {
+  const v = cards.map((c) => (c >> 2) + 2).sort((a, b) => b - a), fl = cards.every((c) => (c & 3) === (cards[0] & 3)), cnt = {}
+  v.forEach((x) => { cnt[x] = (cnt[x] || 0) + 1 })
+  const g = Object.entries(cnt).map(([x, c]) => [c, +x]).sort((a, b) => b[0] - a[0] || b[1] - a[1])
+  const wheel = v.join() === "14,5,4,3,2", str = (v[0] - v[4] === 4 && new Set(v).size === 5) || wheel, sh = wheel ? 5 : v[0]
+  if (fl && str) return [8, sh]; if (g[0][0] === 4) return [7, g[0][1], g[1][1]]; if (g[0][0] === 3 && g[1][0] === 2) return [6, g[0][1], g[1][1]]
+  if (fl) return [5, ...v]; if (str) return [4, sh]; if (g[0][0] === 3) return [3, ...g.map((x) => x[1])]
+  if (g[0][0] === 2 && g[1][0] === 2) return [2, ...g.map((x) => x[1])]; if (g[0][0] === 2) return [1, ...g.map((x) => x[1])]; return [0, ...v]
+}
+const cmp = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return Math.sign(d) } return 0 }
+const best7 = (cs) => { let b = [0]; for (let i = 0; i < 7; i++) for (let j = i + 1; j < 7; j++) { const r = rank5(cs.filter((_, k) => k !== i && k !== j)); if (cmp(r, b) > 0) b = r } return b }
+
+test("evaluator agrees with a brute-force check", () => {
+  const r = rngFrom("ev")
+  for (let i = 0; i < 6000; i++) {
+    const d = shuffle(newDeck(), r), b = d.slice(4, 9), x = [...d.slice(0, 2), ...b], y = [...d.slice(2, 4), ...b]
+    assert.equal(Math.sign(evaluate(x.slice(0, 2), b) - evaluate(y.slice(0, 2), b)), cmp(best7(x), best7(y)), `${x} ${y}`)
+  }
+})
+const C = (s) => s.split(" ").map((c) => "23456789TJQKA".indexOf(c[0]) * 4 + "shdc".indexOf(c[1]))
+test("draws are counted properly", () => {
+  assert.equal(drawOuts(C("8s 7h"), C("9d 6c 2s")), 8)   // open-ended
+  assert.equal(drawOuts(C("8s 7h"), C("Td 6c 2s")), 4)   // gutshot
+  assert.equal(drawOuts(C("As 7s"), C("Ks 6s 2d")), 9)   // flush draw
+  assert.equal(drawOuts(C("Ah Kd"), C("8s 7c 2d")), 0)
+  assert.ok(handPct(C("As Ah")) < .01 && handPct(C("7s 2h")) > .8)
+  assert.equal(handName(evaluate(C("As 2h"), C("3d 4c 5s Kd Kh"))), "Straight")
+})
+const spec = (key, n = 6, type = "balanced") => ({ key, seats: Array.from({ length: n }, (_, id) => ({ id, name: "P" + id, type })), stack: 1000, sb: 5, bb: 10, ante: 10, hands: n })
+
+test("random play never creates or loses chips and always ends", () => {
+  const r = rngFrom("fuzz")
+  for (let i = 0; i < 1500; i++) {
+    const n = 5 + i % 3, st = createOrbit(spec("z" + i, n)); let guard = 0
+    while (!st.done) {
+      assert.ok(++guard < 2000)
+      if (st.phase !== "play") { assert.equal(st.chips.reduce((a, b) => a + b, 0), n * 1000); assert.ok(st.chips.every((c) => c >= 0)); startHand(st); continue }
+      const L = legal(st), x = r(); assert.ok(st.chips[st.toAct] > 0)
+      act(st, x < .2 ? "f" : x < .65 ? "c" : "r" + Math.round(L.min + (x > .9 ? 1 : r() * .3) * (L.max - L.min)))
+    }
+    assert.equal(st.results.length, n)
+  }
+})
+test("a busted player does not force a showdown", () => {
+  const st = createOrbit(spec("b"))
+  st.chips[2] = 0; st.chips[3] = 2000; startHand(st)
+  while (st.phase === "play") act(st, legal(st).toCall ? "f" : "c")
+  assert.equal(st.last.showdown, false); assert.equal(st.last.wins.filter((w) => w > 0).length, 1)
+})
+test("nobody is asked to act against players who are all in", () => {
+  const st = createOrbit(spec("allin", 5)); act(st, "r1000"); act(st, "f"); act(st, "f"); act(st, "c"); act(st, "f")
+  assert.equal(st.phase, "handOver"); assert.equal(st.last.showdown, true)
+})
+test("same deal at every table and the same bots answer the same way", () => {
+  assert.deepEqual(deal("x|h1", 6), deal("x|h1", 6)); assert.notDeepEqual(deal("x|h1", 6).hole, deal("x|h2", 6).hole)
+  const a = runTable(spec("q"), {}, {}), b = runTable(spec("q"), {}, {}); assert.deepEqual(a.st.results, b.st.results)
+})
+const T = (format, seed = "s1") => ({ id: "x", seed, format, stack: 1000 })
+test("formats have the advertised size and every table in a stage is the same size", () => {
+  assert.equal(boardsIn(FORMATS.standard), 66); assert.equal(boardsIn(FORMATS.long), 88); assert.equal(boardsIn(FORMATS.three), 95)
+  for (const f in FORMATS) {
+    const F = FORMATS[f], r = compute(T(f), {}, {}); assert.ok(r.done)
+    assert.deepEqual(r.standings.map((s) => s.place), Array.from({ length: F.size }, (_, i) => i + 1))
+    r.orbits.forEach((o) => {
+      const ids = o.plan.flat(); assert.equal(new Set(ids).size, o.S.tables * o.S.seats)
+      assert.ok(o.tables.every((t) => t.spec.seats.length === o.S.seats && t.run.st.results.length === o.S.seats))
+      // Matchpoints in a seat always share out evenly.
+      const sum = ids.reduce((a, id) => a + o.score[id].pct, 0); assert.ok(Math.abs(sum - ids.length / 2) < 1e-9)
+    })
+  }
+})
+test("a tournament replays the same from its log, with people, clocks and a late entry", () => {
+  const t = T("standard", "live"), slots = {}, logs = {}, seats = openSeats(t, {}), r = rngFrom("ppl")
+  slots[seats[0]] = { name: "Ann", pid: "a", from: 0 }; slots[seats[1]] = { name: "Bo", pid: "b", from: 0 }
+  let cache = {}, n = 0, res
+  while (!(res = compute(t, slots, logs, cache)).done) {
+    assert.ok(++n < 3000)
+    if (res.g === 1 && !slots[seats[2]]) { slots[seats[2]] = { name: "Late", pid: "c", from: 2 }; continue }
+    const w = res.current.tables.find((x) => !x.run.done), x = r()
+    const v = w.run.waiting.id === seats[1] && res.g < 2 ? (w.run.outs[seats[1]] ? "A" : "t") : x < .5 ? "f" : x < .9 ? "c" : "r60"
+    if (res.g === 2 && slots[seats[1]].back == null) slots[seats[1]].back = 3
+    ;(logs[w.key] = logs[w.key] || {})[w.run.waiting.key] = v
+  }
+  assert.deepEqual(compute(t, slots, logs, {}).standings, res.standings)
+  assert.deepEqual(res.players[seats[2]].pct.slice(0, 2), [LATE.missedPct, LATE.missedPct])
+})

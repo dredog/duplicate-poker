@@ -1,74 +1,55 @@
-# Duplicate Poker — Deploy Guide
+# Duplicate Poker
 
-## What You Need
-- A Google account (for Firebase)
-- A GitHub account  
-- 15 minutes
+Hold'em tournaments where the cards don't decide who wins. Every table plays the same boards. After each orbit
+your stack is compared with the players who sat in your seat, with your cards, at the other tables.
 
-## Step 1: Firebase Setup (Database)
+## How a tournament runs
 
-1. Go to https://console.firebase.google.com/
-2. Click **"Create a project"** → name it `duplicate-poker` → Continue
-3. (Disable Google Analytics if asked) → **Create Project**
-4. In the left sidebar → **Build** → **Firestore Database**
-5. Click **"Create database"** → Start in **test mode** → Choose any location → **Enable**
-6. In the left sidebar → click the **gear icon** → **Project settings**
-7. Scroll down → **"Your apps"** → click the **</>** (web) icon
-8. Register app name: `duplicate-poker` → **Register app**
-9. You'll see a config block like this — **copy these 6 values**:
-   ```
-   apiKey: "AIza..."
-   authDomain: "duplicate-poker-xxxxx.firebaseapp.com"
-   projectId: "duplicate-poker-xxxxx"
-   storageBucket: "duplicate-poker-xxxxx.appspot.com"
-   messagingSenderId: "123456789"
-   appId: "1:123456789:web:abc123"
-   ```
+| Format | Players | Stages | Boards |
+| --- | --- | --- | --- |
+| Standard | 18 | 3 tables of 6 for 6 orbits, then 2 tables of 5 for 6 orbits | 66 |
+| Long | 18 | 3 tables of 6 for 8 orbits, then 2 tables of 5 for 8 orbits | 88 |
+| Three-stage | 28 | 4 tables of 7 for 5 orbits, 3 tables of 6 for 5 orbits, 2 tables of 5 for 6 orbits | 95 |
 
-## Step 2: GitHub (Code Hosting)
+- Every table in a stage has the same number of players. The size changes only between stages.
+- Stacks reset every orbit and carry from board to board inside it. Blinds are 5 and 10, plus a 10 big blind ante.
+- **Score** is the average of your matchpoint percentages over all orbits, earlier stages included. Ties go to "vs field", your big blinds won against the average of the others in your seat.
+- Bots fill every seat nobody takes.
+- **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores 40% for each orbit missed. Both numbers are in `LATE` in `src/engine/tournament.js`.
+- **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit the Balanced bot takes over until you come back.
 
-1. Go to https://github.com → **New repository**
-2. Name: `duplicate-poker` → **Public** → **Create repository**
-3. Upload all files from this project folder to the repository
-   - Or use git: `git init && git add . && git commit -m "init" && git remote add origin YOUR_URL && git push -u origin main`
-
-## Step 3: Vercel (Free Hosting)
-
-1. Go to https://vercel.com → Sign in with GitHub
-2. Click **"Add New Project"** → Import your `duplicate-poker` repo
-3. **Framework Preset**: Vite
-4. Expand **"Environment Variables"** → Add these 6 variables:
-   ```
-   VITE_FIREBASE_API_KEY            → paste your apiKey
-   VITE_FIREBASE_AUTH_DOMAIN        → paste your authDomain  
-   VITE_FIREBASE_PROJECT_ID         → paste your projectId
-   VITE_FIREBASE_STORAGE_BUCKET     → paste your storageBucket
-   VITE_FIREBASE_MESSAGING_SENDER_ID → paste your messagingSenderId
-   VITE_FIREBASE_APP_ID             → paste your appId
-   ```
-5. Click **Deploy** → Wait ~60 seconds → Done!
-
-Your app is now live at `https://duplicate-poker-XXXX.vercel.app`
-
-## What's Stored in Firebase
-
-- **rooms/{CODE}** — Room config, player list, orbit seeds
-- **rooms/{CODE}/results/p{N}-o{N}** — Each player's orbit results + stats  
-- **profiles/{name}** — Player ratings, career stats, session history
-
-## Local Development (Optional)
+## Running it
 
 ```bash
 npm install
-cp .env.example .env   # then fill in your Firebase values
-npm run dev             # opens on localhost:5173
+cp .env.example .env   # Firebase values, needed only for live tournaments
+npm run dev
+npm test               # engine and tournament tests
+npm run sim            # how each player type does over many hands
 ```
 
-## Files
+Games against bots need no server and are saved in the browser.
 
-- `src/App.jsx` — Full game engine, UI, rating system (~1200 lines)
-- `src/db.js` — Firebase Firestore adapter
-- `src/main.jsx` — React entry point
-- `index.html` — HTML shell
-- `vite.config.js` — Build config
-- `package.json` — Dependencies (React, Firebase, Vite)
+### Live tournaments on Vercel
+
+Set the six `VITE_FIREBASE_…` variables in Vercel, then paste `firestore.rules` into Firebase console, Firestore Database, Rules.
+Test-mode rules from the first setup stop working after 30 days, so an older database will refuse everything until you do this.
+
+To list a tournament for everyone, add a line to `src/schedule.js`. Anyone can also set one up from the lobby.
+Adding `#<tournament id>` to the site address links straight to it.
+
+`npm run build:claude` makes a single page for claude.ai, which uses the page's own storage instead of Firebase.
+
+## How it works inside
+
+A tournament is worked out from its seed, who holds which seat, and a log of what people did. Bot play is never stored, because
+every device computes the same bot decisions. That also means someone who reads the code could work out hidden cards, so this
+is for friendly games, not for prizes.
+
+- `src/engine/orbit.js` one table: betting rules, side pots, busted players
+- `src/engine/bots.js` bot decisions: Luckless Poker charts before the flop, estimated ranges and pot odds after it
+- `src/engine/profiles.js` player types and how often each is drawn
+- `src/engine/tournament.js` formats, scoring, cuts, late entry
+- `src/engine/movements.js` who sits where, made by `scripts/make-movements.mjs`
+- `src/store/` saving: browser only, Firebase, or claude.ai
+- `src/ui/` screens
