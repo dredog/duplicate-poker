@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { legal, potOf, seatName, posOf, STREETS } from "../engine/orbit.js"
-import { TYPES } from "../engine/profiles.js"
+import { typeName } from "../engine/profiles.js"
 import { Card } from "./bits.jsx"
 
 function Seat({ st, s, me, spot, auto, reveal }) {
@@ -12,7 +12,7 @@ function Seat({ st, s, me, spot, auto, reveal }) {
   return <div className={`seat ${active ? "active" : ""} ${folded || out ? "folded" : ""} ${s === me ? "mine" : ""}`} style={spot}>
     <div className="plate">
       <div className="who"><span className={p.human ? "hum" : ""}>{s === me ? "You" : p.name}</span></div>
-      <div className={"pos" + (folded ? " fold" : "")}>{folded ? "Folded" : seatName(posOf(st, s), st.n)}{st.btn === s && <span className="btnchip">D</span>}{reveal && !p.human ? <small> {TYPES[p.type].name}</small> : null}{auto[p.id] ? <small> away</small> : null}</div>
+      <div className={"pos" + (folded ? " fold" : "")}>{folded ? "Folded" : seatName(posOf(st, s), st.n)}{st.btn === s && <span className="btnchip">D</span>}{reveal && !p.human ? <small> {typeName(p.type)}</small> : null}{auto[p.id] ? <small> away</small> : null}</div>
       <div className={"stack " + (st.chips[s] > st.spec.stack ? "up" : st.chips[s] < st.spec.stack ? "low" : "")}>{out ? "Out" : st.chips[s].toLocaleString("en-US")}</div>
       {live && st.bet[s] > 0 && <div className="bet">{st.bet[s]}</div>}
       {live && !folded && did && !active && <div className="did">{did}</div>}

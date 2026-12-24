@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createOrbit, startHand, act, seatName } from "../engine/orbit.js"
 import { decide } from "../engine/bots.js"
-import { TYPES } from "../engine/profiles.js"
+import { typeName } from "../engine/profiles.js"
 import { replay, gameSpec, scoreGame, mySeatIn, dealsInOrbit, mergeLog } from "../engine/games.js"
 import Table, { BetControls } from "./Table.jsx"
 import { orbitsText } from "./Games.jsx"
 import { Page, MiniCards, playDing, playChips, signed, tone, ord, pct } from "./bits.jsx"
 
-const typeName = (k) => TYPES[k]?.name || "Balanced"
 const why = (e) => e.message || e.code || "no connection"
 
 // One stand-alone game: its front page, the table, and how each orbit compared.

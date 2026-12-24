@@ -3,7 +3,7 @@
 // Every action is saved, the bots' included, so a later change to the bots can't alter hands already played.
 import { rngFrom, shuffle } from "./cards.js"
 import { createOrbit, startHand, act } from "./orbit.js"
-import { drawTypes, BOT_NAMES } from "./profiles.js"
+import { drawTypes, BOT_NAMES, BOTS } from "./profiles.js"
 import { scoreSeat, SB, BB, ANTE } from "./tournament.js"
 
 export const GAME = "game", GAME_SEATS = 6, MIN_DEALS = 6, MAX_DEALS = 120
@@ -12,10 +12,10 @@ export const isCode = (s) => new RegExp(`^[${CODE_CH}]{6}$`).test(s)
 export const newCode = () => Array.from({ length: 6 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join("")
 export const isGame = (t) => !!t && t.format === GAME && Array.isArray(t.opponents) && t.deals > 0
 
-// The bots are stored with the game so that everyone meets the same ones, whatever changes later.
+// The bots and their version are stored with the game so that everyone meets the same ones, whatever changes later.
 export function makeGame({ seed, ...rest }) {
-  const r = rngFrom("game|" + seed), names = shuffle(BOT_NAMES.slice(), r), types = drawTypes(GAME_SEATS - 1, r)
-  return { ...rest, seed, format: GAME, opponents: types.map((type, i) => ({ name: names[i], type })) }
+  const r = rngFrom("game|" + seed), names = shuffle(BOT_NAMES.slice(), r), types = drawTypes(GAME_SEATS - 1, r, BOTS)
+  return { ...rest, seed, format: GAME, bots: BOTS, opponents: types.map((type, i) => ({ name: names[i], type })) }
 }
 export const orbitCount = (t) => Math.ceil(t.deals / GAME_SEATS)
 // The last orbit is shorter when the deals don't divide evenly.

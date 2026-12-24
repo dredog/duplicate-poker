@@ -5,6 +5,7 @@ import { act, legal, startHand, createOrbit } from "../src/engine/orbit.js"
 import { decide } from "../src/engine/bots.js"
 import { makeGame, gameSpec, replay, scoreGame, mergeLog, orbitCount, dealsInOrbit, mySeatIn, newCode, isCode, isGame, GAME_SEATS } from "../src/engine/games.js"
 
+import { BOTS } from "../src/engine/profiles.js"
 const game = (deals, seed = "g1") => makeGame({ id: "ABCDEF", seed, deals, stack: 1000 })
 // Play one orbit the way the page does. `pick` chooses for the person.
 function playOrbit(t, o, pick) {
@@ -26,7 +27,7 @@ test("a deal count that isn't whole orbits gets a shorter last orbit", () => {
   }
 })
 test("every player meets the same bots, seat and cards", () => {
-  const t = game(18); assert.ok(isGame(t)); assert.equal(t.opponents.length, 5)
+  const t = game(18); assert.ok(isGame(t)); assert.equal(t.opponents.length, 5); assert.equal(gameSpec(t, 0).bots, BOTS)
   for (let o = 0; o < 3; o++) {
     const a = playOrbit(t, o, wild("a")).st, b = playOrbit(t, o, wild("b")).st
     assert.deepEqual(a.spec, b.spec); assert.equal(mySeatIn(a), mySeatIn(b))
