@@ -4,7 +4,8 @@ import { MOVES } from "./movements.js"
 import { rngFrom, shuffle } from "./cards.js"
 import { createOrbit, startHand, act } from "./orbit.js"
 import { decide } from "./bots.js"
-import { drawTypes, BOT_NAMES, BOTS, STANDIN } from "./profiles.js"
+import { drawTypes, BOT_NAMES, BOTS, PLANNED, STANDIN } from "./profiles.js"
+import { lineup, seatPeople } from "./draw.js"
 import { crossImps, impPlaces, MISSED_IMPS } from "./imps.js"
 export { BOTS }
 
@@ -29,8 +30,15 @@ export function botField(t) {
   const n = FORMATS[t.format].size, r = rngFrom("field|" + t.seed), names = shuffle(BOT_NAMES.slice(), r), types = drawTypes(n, r, t.bots || 1)
   return Array.from({ length: n }, (_, i) => ({ name: names[i % names.length], type: types[i] }))
 }
+const movesFor = (S) => MOVES[`${S.tables}x${S.seats}x${S.orbits}`]
+const randomOrder = (t, stage, field) => shuffle(field.slice(), rngFrom(`seat|${t.seed}|${stage}`))
+// Free seats, in the order to hand them out. With the planned draw each newcomer gets the seat that is compared most with the people already in.
 export function openSeats(t, slots) {
   const n = FORMATS[t.format].size
+  if (t.bots >= PLANNED) {
+    const first = randomOrder(t, 0, Array.from({ length: n }, (_, i) => i))
+    return lineup(movesFor(FORMATS[t.format].stages[0])).map((x) => first[x]).filter((i) => !slots[i])
+  }
   return shuffle(Array.from({ length: n }, (_, i) => i), rngFrom("draw|" + t.seed)).filter((i) => !slots[i])
 }
 export const tableKey = (g, t) => `o${g}t${t}`
@@ -84,8 +92,10 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
   })
   const orbits = []; let field = players.map((p) => p.id), g = 0, auto = {}, autoAt = {}
   for (let sI = 0; sI < F.stages.length; sI++) {
-    const S = F.stages[sI], mv = MOVES[`${S.tables}x${S.seats}x${S.orbits}`]
-    const seatOrder = shuffle(field.slice(), rngFrom(`seat|${t.seed}|${sI}`))
+    const S = F.stages[sI], mv = movesFor(S)
+    let seatOrder = randomOrder(t, sI, field)
+    // openSeats() plans the first stage. After a cut, the people still in are placed again.
+    if (sI && t.bots >= PLANNED) seatOrder = seatPeople(mv, seatOrder, (id) => players[id].human && players[id].from <= g)
     for (let o = 0; o < S.orbits; o++, g++) {
       const plan = mv[o].map((row) => row.map((x) => seatOrder[x])), base = { g, stage: sI, orbit: o, plan, S }
       // Back from being away: manual play resumes at the orbit named in the seat.
