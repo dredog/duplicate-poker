@@ -4,6 +4,7 @@ import { evaluate, rngFrom, shuffle, newDeck, handName, deal } from "../src/engi
 import { createOrbit, startHand, act, legal } from "../src/engine/orbit.js"
 import { decide, drawOuts, handPct } from "../src/engine/bots.js"
 import { compute, FORMATS, runTable, boardsIn, actKey, openSeats, LATE } from "../src/engine/tournament.js"
+import { packResult, savedResult } from "../src/engine/result.js"
 
 // The old app's evaluator, kept here as an independent check.
 const rank5 = (cards) => {
@@ -91,4 +92,11 @@ test("a tournament replays the same from its log, with people, clocks and a late
   }
   assert.deepEqual(compute(t, slots, logs, {}).standings, res.standings)
   assert.deepEqual(res.players[seats[2]].pct.slice(0, 2), [LATE.missedPct, LATE.missedPct])
+})
+test("a finished tournament's kept result matches and survives in the log", () => {
+  const t = { id: "k", seed: "keep", format: "standard", stack: 1000, live: true }, res = compute(t, {}, {})
+  const logs = { result: { final: packResult(res) } }, kept = savedResult(logs)
+  assert.deepEqual(kept.rows.map((r) => [r.id, r.place, r.pct]), res.standings.map((r) => [r.id, r.place, r.pct]))
+  assert.deepEqual(compute(t, {}, logs).standings, res.standings)   // the extra entry changes nothing in play
+  assert.equal(savedResult({}), null)
 })

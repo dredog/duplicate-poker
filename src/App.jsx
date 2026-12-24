@@ -7,7 +7,9 @@ import Live from "./ui/Live.jsx"
 import Play from "./ui/Play.jsx"
 import Definitions from "./ui/Definitions.jsx"
 import Stats from "./ui/Stats.jsx"
+import { PlayerTypes } from "./ui/PlayerTag.jsx"
 import { sendStats } from "./store/stats.js"
+import Admin from "./ui/Admin.jsx"
 
 const newId = () => "t" + Math.random().toString(36).slice(2, 9)
 const newSeed = () => Math.random().toString(36).slice(2) + Date.now().toString(36)
@@ -15,7 +17,7 @@ const newSeed = () => Math.random().toString(36).slice(2) + Date.now().toString(
 function Solo({ game, onExit, onFinish }) {
   const [data, setData] = useState(() => localStore.read(game.t.id))
   useEffect(() => localStore.watch(game.t.id, setData), [game])
-  return <Play t={game.t} data={data} store={localStore} me={game.me} onExit={onExit} onFinish={(r) => onFinish(game.t, r, game.me)} />
+  return <PlayerTypes names={Object.values(data.slots).map((s) => s.name)}><Play t={game.t} data={data} store={localStore} me={game.me} onExit={onExit} onFinish={(r) => onFinish(game.t, r, game.me)} /></PlayerTypes>
 }
 
 export default function App() {
@@ -49,9 +51,10 @@ export default function App() {
 
   if (view.v === "defs") return <Definitions onBack={lobby} />
   if (view.v === "stats") return <Stats name={name} onBack={lobby} />
+  if (view.v === "admin") return <Admin store={store} onBack={lobby} />
   if (view.v === "solo" && solo) return <Solo key={solo.t.id} game={solo} onFinish={finish} onExit={lobby} />
   if (view.v === "live" && store) return <Live key={view.t.id} t={view.t} store={store} pid={myId(store)} name={name} onFinish={finish} onExit={lobby} />
   return <Lobby name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
-    onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })}
+    onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })} onAdmin={() => go({ v: "admin" })}
     onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />
 }
