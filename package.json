@@ -10,6 +10,7 @@
     "build:claude": "vite build --mode claude",
     "test": "node --test test/*.test.mjs",
     "sim": "node test/sim.mjs",
+    "baseline": "node scripts/make-baseline.mjs",
     "movements": "node scripts/make-movements.mjs"
   },
   "dependencies": {

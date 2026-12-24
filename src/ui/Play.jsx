@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createOrbit, startHand, act } from "../engine/orbit.js"
 import { compute, runTable, isBot, botAct, applyLogged, actKey, FORMATS } from "../engine/tournament.js"
 import { statRecord } from "../engine/stats.js"
+import { playerCoach } from "../engine/coach.js"
 import { saveStats } from "../store/stats.js"
 import Table, { BetControls } from "./Table.jsx"
 import Score from "./Score.jsx"
 import Standings from "./Standings.jsx"
+import { Swings } from "./Coach.jsx"
 import { Page, playDing, playChips, signed, tone, ord, pct, useNow } from "./bits.jsx"
 
 const CLOCK = 30, GRACE = 75, BREAK = 25     // seconds
@@ -90,7 +92,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
 
   // Player stats: saved when my table finishes an orbit, and again when the orbit is scored.
   const mineDone = !!res.current?.tables.some((x) => x.run.done && x.spec.seats.some((s) => s.id === me))
-  useEffect(() => { if (slot) saveStats(statRecord(t, res, me, Date.now())) }, [res.orbits.length, mineDone, res.done]) // eslint-disable-line
+  useEffect(() => { if (slot) saveStats({ ...statRecord(t, res, me, Date.now()), coach: playerCoach(res, me) }) }, [res.orbits.length, mineDone, res.done]) // eslint-disable-line
 
   const ended = res.done && (g >= res.orbits.length || (k < 0 && !!res.players[me]?.out))
   useEffect(() => { if (res.done && (ended || res.players[me]?.out)) onFinish?.(res) }, [res.done, ended]) // eslint-disable-line
@@ -144,12 +146,14 @@ function Waiting({ res, me }) {
 }
 
 function Final({ res, me, t, F, onExit }) {
-  const my = res.standings.find((r) => r.id === me)
+  const my = res.standings.find((r) => r.id === me), coach = useMemo(() => playerCoach(res, me), [res, me])
   return <Page wide onBack={onExit} back="Back to the lobby">
     <div className="over">{t.name || F.name} · Final result</div>
     <h2>{my ? (my.place === 1 ? "You won the tournament" : `You finished ${ord(my.place)} of ${F.size}`) : `${res.standings[0].name} won`}</h2>
     {my && <div className="big"><b>{pct(my.pct)}</b><span>average matchpoints over {my.n} orbits. 50% is an average score for the field.</span></div>}
     {my && <div className="strip" aria-label="Your score in each orbit">{res.players[me].pct.map((p, i) => <span key={i} title={`Orbit ${i + 1}: ${pct(p)}`}><i style={{ height: 6 + p * 44 }} className={p > .5 ? "up" : p < .5 ? "dn" : ""} /><small>{pct(p, 0)}</small></span>)}</div>}
     <Standings rows={res.standings} me={me} reveal caption="Places past the final are fixed at the cut they missed." />
+    <Swings list={coach.worst} title="Boards worth another look" /><Swings list={coach.best} title="Your best boards" />
+    {coach.all[0] > 0 && <p className="note">For advice from all your games, open “Your coach” in the lobby.</p>}
   </Page>
 }

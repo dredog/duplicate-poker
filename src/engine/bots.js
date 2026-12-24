@@ -8,7 +8,7 @@ import { TYPES } from "./profiles.js"
 
 const val = (ch) => (ch.charCodeAt(0) - 65) / 20
 const parsed = {}
-function chart(depth, spot, seat, opener) {
+export function chart(depth, spot, seat, opener) {
   const d = depth >= 70 ? 100 : depth >= 30 ? 40 : 20, s = seat === "UTG" ? "UTG+1" : seat, o = opener === "UTG" ? "UTG+1" : opener
   const key = `${d}|${spot}|${s}` + (o ? "|" + o : "")
   if (parsed[key]) return parsed[key]
