@@ -62,9 +62,8 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
 }
 // What an official tournament is worth with the players signed up so far.
 function Prizes({ t, size, people, seat, who, onAccount }) {
-  const uids = new Set(people.map((p) => p.uid).filter(Boolean)); if (who.uid && !seat) uids.add(who.uid)
-  const pay = scale(size, uids.size, t.level)
-  return <p className="note"><b>Awards masterpoints.</b> First place earns {pay[0].toFixed(2)} with the players so far, and the top {pay.length} are paid. It grows as more players with accounts join.{" "}
+  const pay = scale(size, people.length + !seat, t.level)
+  return <p className="note"><b>Awards masterpoints.</b> First place earns {pay[0].toFixed(2)} {seat ? "with the players so far" : "if you join"}, and the top {pay.length} are paid. It grows with every player who joins.{" "}
     {!who.uid && !seat && <><button className="link inline" onClick={onAccount}>Sign in or create an account</button> before you take a seat to earn them.</>}
     {seat && !seat.uid && "Your seat was taken without an account, so it can't earn them. To change that before the start, give up your seat, sign in and take a seat again."}</p>
 }

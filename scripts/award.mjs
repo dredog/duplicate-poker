@@ -36,14 +36,14 @@ const kept = savedResult(logs), order = (rows) => rows.map((r) => r.id).join()
 if (kept && order(kept.rows) !== order(res.standings)) stop("The saved result and the saved actions disagree, so nothing was recorded. Either one was tampered with, or the bots or scoring changed since it was played.")
 if (!kept) console.log("Note: no result was saved when it ended, so there was nothing to compare with.")
 
-const { accounts, rows } = eventAwards(t, slots, res)
+const { people, rows } = eventAwards(t, slots, res)
 for (const r of rows) {
   const owner = await read(`names/${encodeURIComponent(r.user)}`)
   if (fields(owner?.fields).uid !== r.uid) stop(`${r.name} (place ${r.place}) played under a username their account doesn't own. Nothing was recorded.`)
 }
-const entry = { id, name: t.name, at: t.startAt, of: res.standings.length, accounts, rows: rows.map(({ user, name, place, mp }) => ({ user, name, place, mp })) }
+const entry = { id, name: t.name, at: t.startAt, of: res.standings.length, people, rows: rows.map(({ user, name, place, mp }) => ({ user, name, place, mp })) }
 const file = new URL("../src/awards.data.js", import.meta.url), head = fs.readFileSync(file, "utf8").split("export const")[0]
 fs.writeFileSync(file, head + "export const AWARDS = [\n" + [...AWARDS, entry].map((e) => "  " + JSON.stringify(e) + ",\n").join("") + "]\n")
-console.log(`${t.name}: ${accounts} of ${entry.of} seats had an account.`)
+console.log(`${t.name}: ${people} of ${entry.of} players weren't bots.`)
 for (const r of rows) console.log(`  ${r.place}. ${r.name}  ${r.mp.toFixed(2)}`)
 if (!rows.length) console.log("  Nobody with an account finished in a paid place.")
