@@ -1,7 +1,8 @@
 // Shared storage on Firebase Firestore, used by the Vercel site.
 import { initializeApp } from "firebase/app"
-import { getFirestore, doc, collection, setDoc, deleteDoc, onSnapshot, updateDoc, runTransaction, query, orderBy, limit, where, getDocs } from "firebase/firestore"
 import { getAuth } from "firebase/auth"
+import { mergeLog } from "../engine/games.js"
+import { getFirestore, doc, collection, getDoc, getCountFromServer, setDoc, deleteDoc, onSnapshot, updateDoc, runTransaction, query, orderBy, limit, where, getDocs } from "firebase/firestore"
 import { accounts } from "./account.js"
 const REST = "https://firestore.googleapis.com"
 export function firebaseStore(env) {
@@ -15,7 +16,9 @@ export function firebaseStore(env) {
   return {
     kind: "firebase", live: true, uid: null, auth,
     async create(t) { await setDoc(doc(db, "tourneys", t.id), t); return t },
-    list: (cb, err, max = 20) => onSnapshot(query(collection(db, "tourneys"), orderBy("startAt", "desc"), limit(max)), (s) => cb(s.docs.map((d) => d.data())), err),
+    list: (cb, err, max = 80) => onSnapshot(query(collection(db, "tourneys"), orderBy("startAt", "desc"), limit(max)), (s) => cb(s.docs.map((d) => d.data())), err),
+    get: async (id) => { const s = await getDoc(doc(db, "tourneys", id)); return s.exists() ? s.data() : null },
+    count: async (id) => (await getCountFromServer(collection(db, "tourneys", id, "slots"))).data().count,
     watch(id, cb, err) {
       const d = { slots: {}, logs: {} }, got = {}, emit = () => { if (got.s && got.l) cb({ ...d }) }
       const a = onSnapshot(collection(db, "tourneys", id, "slots"), (s) => { d.slots = {}; s.docs.forEach((x) => { d.slots[x.id] = x.data() }); got.s = 1; emit() }, err)
@@ -35,6 +38,11 @@ export function firebaseStore(env) {
     },
     leave: (id, i) => deleteDoc(at(id, "slots", i)),
     act: (id, table, key, v) => change(at(id, "logs", table), (o) => (o.acts && key in o.acts ? null : { acts: { ...o.acts, [key]: v } })),
+    // Lengthen a saved log. False means another page has already played on differently.
+    async extend(id, who, key, log) {
+      let how; await change(at(id, "logs", who), (o) => { how = mergeLog(o.acts?.[key], log); return how === "write" ? { acts: { ...o.acts, [key]: log } } : null })
+      return how !== "clash"
+    },
     stats: {
       put: (rec, newer) => change(doc(db, "stats", rec.id), (o) => (newer(rec, o.id ? o : null) ? rec : null)),
       of: async (user) => (await getDocs(query(collection(db, "stats"), where("user", "==", user)))).docs.map((d) => d.data()),
