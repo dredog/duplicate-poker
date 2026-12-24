@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from "react"
 import { SCHEDULED } from "./schedule.js"
-import { sharedStore, localStore, box, myId } from "./store/index.js"
+import { sharedStore, localStore, box, whoAmI } from "./store/index.js"
 import { openSeats, FORMATS, BOTS } from "./engine/tournament.js"
 import Lobby from "./ui/Lobby.jsx"
 import Live from "./ui/Live.jsx"
 import Play from "./ui/Play.jsx"
 import Definitions from "./ui/Definitions.jsx"
+import Admin from "./ui/Admin.jsx"
+import Account from "./ui/Account.jsx"
 import Stats from "./ui/Stats.jsx"
 import { PlayerTypes } from "./ui/PlayerTag.jsx"
 import { sendStats } from "./store/stats.js"
-import Admin from "./ui/Admin.jsx"
 
 const newId = () => "t" + Math.random().toString(36).slice(2, 9)
 const newSeed = () => Math.random().toString(36).slice(2) + Date.now().toString(36)
@@ -21,11 +22,13 @@ function Solo({ game, onExit, onFinish }) {
 }
 
 export default function App() {
-  const [name, setNameRaw] = useState(() => box.get("dp.name", "")), [history, setHistory] = useState(() => box.get("dp.history", []))
+  const [guest, setGuest] = useState(() => box.get("dp.name", "")), [acct, setAcct] = useState(null), [history, setHistory] = useState(() => box.get("dp.history", []))
   const [store, setStore] = useState(null), [listed, setListed] = useState([]), [view, setView] = useState({ v: "lobby" }), [solo, setSolo] = useState(() => box.get("dp.solo"))
-  const setName = (n) => { setNameRaw(n); box.set("dp.name", n) }
+  const setName = (n) => { setGuest(n); box.set("dp.name", n) }
+  const name = acct?.name || guest, who = whoAmI(store, acct, name) // signed in, the username is the account's
   useEffect(() => { let on = true; sharedStore().then((s) => on && setStore(s)); return () => { on = false } }, [])
-  useEffect(() => { sendStats() }, []) // anything left over from last time
+  useEffect(() => store?.auth?.watch(setAcct), [store])
+  useEffect(() => { sendStats() }, [acct?.name]) // anything left over from last time, or refused until its owner signed in
   useEffect(() => (store ? store.list(setListed, () => {}) : undefined), [store])
   const live = [...SCHEDULED, ...listed.filter((t) => !SCHEDULED.some((s) => s.id === t.id) && FORMATS[t.format])].map((t) => ({ ...t, live: true }))
 
@@ -33,7 +36,7 @@ export default function App() {
   const go = (v) => { setView(v); try { if (v.t) location.hash = v.t.id; else if (location.hash) location.hash = "lobby" } catch { /* framed */ } scrollTo(0, 0) }
   const hash = location.hash.slice(1), linked = view.v === "lobby" && !view.seen && hash && live.find((t) => t.id === hash)
   useEffect(() => { if (linked && store && name.trim()) setView({ v: "live", t: linked }) }, [!!linked, !!store]) // eslint-disable-line
-  const lobby = () => go({ v: "lobby", seen: true })
+  const lobby = () => go({ v: "lobby", seen: true }), account = () => go({ v: "account" })
 
   const startSolo = (opt) => {
     if (solo) localStore.drop(solo.t.id)
@@ -50,11 +53,13 @@ export default function App() {
   }, [])
 
   if (view.v === "defs") return <Definitions onBack={lobby} />
-  if (view.v === "stats") return <Stats name={name} onBack={lobby} />
   if (view.v === "admin") return <Admin store={store} onBack={lobby} />
+  if (view.v === "stats") return <Stats name={name} onBack={lobby} />
+  if (view.v === "account" && store?.auth) return <Account auth={store.auth} acct={acct} guest={guest} onBack={lobby} />
   if (view.v === "solo" && solo) return <Solo key={solo.t.id} game={solo} onFinish={finish} onExit={lobby} />
-  if (view.v === "live" && store) return <Live key={view.t.id} t={view.t} store={store} pid={myId(store)} name={name} onFinish={finish} onExit={lobby} />
+  if (view.v === "live" && store) return <Live key={view.t.id} t={view.t} store={store} who={who} onFinish={finish} onExit={lobby} onAccount={account} />
   return <Lobby name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
+    acct={acct} onAccount={store?.auth && account}
     onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })} onAdmin={() => go({ v: "admin" })}
     onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), bots: BOTS, ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />
 }

@@ -7,7 +7,7 @@ const shape = (f) => f.stages.map((s) => `${s.tables} tables of ${s.seats} for $
 const Formats = ({ val, set }) => <div className="formats" role="radiogroup" aria-label="Length">{Object.entries(FORMATS).map(([k, f]) => <button key={k} role="radio" aria-checked={k === val} className={k === val ? "on" : ""} onClick={() => set(k)}><b>{f.name}</b><span>{f.size} players · {boardsIn(f)} boards</span><small>{shape(f)}</small></button>)}</div>
 const Stacks = ({ val, set }) => <div className="pick"><span>Stack each orbit</span>{[400, 600, 1000].map((v) => <button key={v} className={"chip " + (v === val ? "on" : "")} aria-pressed={v === val} onClick={() => set(v)}>{v / 10} bb</button>)}</div>
 
-export default function Lobby({ name, setName, history, saved, onSolo, onResume, live, store, onOpen, onCreate, onDefs, onStats, onAdmin }) {
+export default function Lobby({ name, setName, acct, onAccount, history, saved, onSolo, onResume, live, store, onOpen, onCreate, onDefs, onStats, onAdmin }) {
   const [mode, setMode] = useState(""), [fmt, setFmt] = useState("standard"), [stack, setStack] = useState(1000), [show, setShow] = useState(false), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
   const [title, setTitle] = useState(""), [when, setWhen] = useState("5"), [at, setAt] = useState("")
   const now = useNow(5000), r = rating(history), best = history.length ? Math.min(...history.map((h) => h.place)) : null
@@ -30,7 +30,9 @@ export default function Lobby({ name, setName, history, saved, onSolo, onResume,
     <button className="b green full" disabled={busy} onClick={create}>{busy ? "Creating…" : "Create tournament"}</button>{msg && <p className="bad" role="alert">{msg}</p>}</Page>
   return <Page>
     <h1>Duplicate Poker</h1><p className="tag-line">Same cards. Different decisions. Who plays them better?</p>
+    {acct?.name ? <div className="me"><span>Playing as <b>{acct.name}</b></span><button className="link inline" onClick={onAccount}>Account</button></div> : <>
     <label className="field">Username<input id="name" value={name} maxLength={18} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
+    {onAccount && <button className="link inline" onClick={onAccount}>{acct ? "Finish your account: choose a username" : "Sign in or create an account to keep your username"}</button>}</>}
     {r != null && <div className="rate"><div><b style={{ color: tier(r).color }}>{r}</b><small>{tier(r).name} rating</small></div><div><b>{history.length}</b><small>{history.length === 1 ? "tournament" : "tournaments"}</small></div><div><b>{ord(best)}</b><small>best finish</small></div></div>}
     {msg && <p className="bad" role="alert">{msg}</p>}
     {store && upcoming.map((t) => <button key={t.id} className="event" onClick={need(() => onOpen(t))}><span><b>{t.name}</b><small>{clockTime(t.startAt)} · {FORMATS[t.format].size} seats · {boardsIn(FORMATS[t.format])} boards</small></span><span className="go">{t.startAt > now ? <><Countdown to={t.startAt} /><small>open the lobby</small></> : <><b>Started</b><small>open</small></>}</span></button>)}
