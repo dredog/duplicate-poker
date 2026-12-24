@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { SCHEDULED } from "./schedule.js"
 import { sharedStore, localStore, box, myId } from "./store/index.js"
+import { isGame, isCode, makeGame, newCode } from "./engine/games.js"
 import { openSeats, FORMATS } from "./engine/tournament.js"
 import Lobby from "./ui/Lobby.jsx"
 import Live from "./ui/Live.jsx"
 import Play from "./ui/Play.jsx"
+import Game from "./ui/Game.jsx"
+import { CreateGame } from "./ui/Games.jsx"
 import Definitions from "./ui/Definitions.jsx"
 
 const newId = () => "t" + Math.random().toString(36).slice(2, 9)
@@ -30,6 +33,26 @@ export default function App() {
   useEffect(() => { if (linked && store && name.trim()) setView({ v: "live", t: linked }) }, [!!linked, !!store]) // eslint-disable-line
   const lobby = () => go({ v: "lobby", seen: true })
 
+  // Stand-alone games. This browser remembers the ones it has joined, so invite-only games stay on its list.
+  const [myGames, setMyGames] = useState(() => box.get("dp.games", {})), [notice, setNotice] = useState("")
+  const mineToo = Object.values(myGames).map((x) => x.t).filter((t) => isGame(t) && !listed.some((l) => l.id === t.id))
+  const games = [...listed.filter((t) => isGame(t) && (t.public || myGames[t.id])), ...mineToo]
+  const keepGame = useCallback((t, played) => setMyGames((m) => {
+    const next = Object.fromEntries(Object.entries({ ...m, [t.id]: { t, played } }).sort((a, b) => b[1].t.startAt - a[1].t.startAt).slice(0, 40)); box.set("dp.games", next); return next
+  }), [])
+  const here = useRef(""); here.current = view.v === "game" ? view.t.id : ""
+  const openGame = (t) => { here.current = t.id; setNotice(""); go({ v: "game", t }) }
+  const openCode = async (code) => {
+    let t = null
+    try { t = isCode(code) ? await store.get(code) : null } catch { return setNotice("Couldn't look up that game. Check your connection and try again.") }
+    if (isGame(t)) openGame(t); else setNotice(`There's no game with the code ${code}.`)
+  }
+  useEffect(() => {
+    if (!store) return
+    const open = () => { const c = location.hash.slice(1); if (isCode(c) && here.current !== c) openCode(c) }
+    open(); addEventListener("hashchange", open); return () => removeEventListener("hashchange", open)
+  }, [store]) // eslint-disable-line
+
   const startSolo = (opt) => {
     if (solo) localStore.drop(solo.t.id)
     const t = { id: newId(), seed: newSeed(), name: "", live: false, ...opt }, me = openSeats(t, {})[0]
@@ -47,7 +70,9 @@ export default function App() {
   if (view.v === "defs") return <Definitions onBack={lobby} />
   if (view.v === "solo" && solo) return <Solo key={solo.t.id} game={solo} onFinish={finish} onExit={lobby} />
   if (view.v === "live" && store) return <Live key={view.t.id} t={view.t} store={store} pid={myId(store)} name={name} onFinish={finish} onExit={lobby} />
-  return <Lobby name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
+  if (view.v === "game" && store) return <Game key={view.t.id} t={view.t} store={store} pid={myId(store)} name={name} setName={setName} onProgress={keepGame} onExit={lobby} />
+  if (view.v === "newgame") return <CreateGame name={name} onBack={lobby} onCreate={async (o) => { const t = makeGame({ id: newCode(), seed: newSeed(), by: name.trim(), startAt: Date.now(), ...o }); await store.create(t); openGame(t) }} />
+  return <Lobby games={games} myGames={myGames} onGame={openGame} onNewGame={() => go({ v: "newgame" })} onCode={openCode} notice={notice} name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
     onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })}
     onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />
 }

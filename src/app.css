@@ -85,3 +85,8 @@ caption{text-align:left;color:var(--dim);font-size:14px;padding-bottom:4px}
 .key{display:flex;align-items:center;gap:6px}.key i{width:14px;height:14px;border-radius:3px;margin-left:8px}
 @media(max-width:560px){.panel{padding:22px 14px}.felt-wrap{height:452px}.felt{inset:66px 26px 74px}.seat{width:88px}.card.s{width:29px;height:41px}.card.s b{font-size:14px}.card.s i{font-size:15px}.board{gap:2px;min-height:41px}.mid{width:166px}.when .count{font-size:38px}.tag{margin-left:5px;padding:0 5px}}
 @media(prefers-reduced-motion:no-preference){.plate{transition:border-color .2s,box-shadow .2s,opacity .2s}}
+/* stand-alone games */
+.games{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:10px}
+.event.small{background:rgba(255,255,255,.04);border-color:var(--line);padding:10px 14px}
+.num{width:92px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center;font-size:16px}
+.code input{flex:1 1 150px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:16px}.code .b{flex:0 0 90px}
