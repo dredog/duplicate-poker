@@ -14,7 +14,7 @@ function look(t, data) {
   const people = Object.values(data.slots).sort((a, b) => a.at - b.at), moves = Object.keys(data.logs).some((k) => Object.keys(data.logs[k]).length)
   const base = { people, state: "", rows: null }
   if (t.startAt > Date.now()) return { ...base, state: "Not started" }
-  const kept = savedResult(data.logs)
+  const kept = savedResult(data.logs, t)
   if (kept) return { ...base, state: "Finished", at: kept.at, rows: kept.rows, done: true }
   if (!people.length) return { ...base, state: "Nobody joined" }
   const r = compute(t, data.slots, data.logs)
@@ -62,7 +62,7 @@ function Event({ t, x }) {
     <span className="go">{x ? x.state : "…"}<small>{win ? `won by ${win.name}` : `${people.length} ${people.length === 1 ? "player" : "players"}`}</small></span></summary>
     {people.length > 0 && <p><b>Players:</b> {people.map((p) => p.name + (p.from ? ` (joined in orbit ${p.from + 1})` : "")).join(", ")}</p>}
     {x?.wait?.length > 0 && <p>Waiting for {x.wait.join(" and ")} to act.</p>}
-    {human.length > 0 && <><h3>Matchpoints (MP) in each orbit</h3><p>The most possible is {F.stages.map((s, i) => `${s.tables - 1} in stage ${i + 1}`).join(", ")}.</p><div className="scroll"><table className="boards"><thead><tr><th>Player</th>{Array.from({ length: orbitsIn(F) }, (_, i) => <th key={i}>{i + 1}</th>)}</tr></thead>
+    {human.length > 0 && <><h3>Matchpoints (MP) in each orbit</h3><p>The most possible is {F.stages.length > 1 ? F.stages.map((s, i) => `${s.tables - 1} in stage ${i + 1}`).join(", ") : F.stages[0].tables - 1}.</p><div className="scroll"><table className="boards"><thead><tr><th>Player</th>{Array.from({ length: orbitsIn(F) }, (_, i) => <th key={i}>{i + 1}</th>)}</tr></thead>
       <tbody>{human.map((r) => <tr key={r.id}><td>{r.name}</td>{Array.from({ length: orbitsIn(F) }, (_, i) => <td key={i} className={r.orbits[i] > .5 ? "up" : r.orbits[i] < .5 ? "dn" : ""}>{r.orbits[i] == null ? "–" : mpNum({ pct: r.orbits[i], of: maxMps(F)[i] })}</td>)}</tr>)}</tbody></table></div></>}
     {x?.rows ? <Standings rows={x.rows} reveal={x.done} cuts={cutLines(F, x.stage, x.done)} caption={x.done ? "Final standings" : "Standings so far"} /> : x && !people.length ? <p>{t.startAt > Date.now() ? "No players signed up yet." : "No players signed up."}</p> : null}
   </details>

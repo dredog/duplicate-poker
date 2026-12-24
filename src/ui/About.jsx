@@ -21,7 +21,7 @@ function Example({ title, chips, say }) {
 }
 
 export default function About({ onBack, onDefs, onMasterpoints }) {
-  const F = FORMATS.standard, [first, last] = F.stages, [cut] = cutsIn(F)
+  const F = FORMATS.standard, [first, last] = F.stages, [cut] = cutsIn(F), open = FORMATS.open
   return <Page wide onBack={onBack}><div className="about"><h2>What are duplicate poker tournaments?</h2>
     <p>They are No Limit Hold'em tournaments where every table is dealt the same cards. The player in your seat at each of the other tables gets the same hole cards as you, and the same flop, turn and river. You are scored against those players, so what counts is how well you play your cards, not how good they are.</p>
 
@@ -30,11 +30,11 @@ export default function About({ onBack, onDefs, onMasterpoints }) {
       <li><b>Play an orbit.</b> An orbit is one deal for each seat at the table, so everyone has the button once. All stacks start equal and carry over from deal to deal, so you have to manage your stack.</li>
       <li><b>Compare.</b> When the orbit ends, your chips are compared with those of the players who sat in your seat at the other tables.</li>
       <li><b>Reset and move.</b> Stacks go back to even and you usually move to a new seat for the next orbit. If you lose all your chips, you are only out until then.</li>
-      <li><b>Make the cut.</b> After a set number of orbits, the players with the best scores go on to a smaller final stage. Scores carry over.</li>
+      <li><b>Make the cut.</b> In most formats, the players with the best scores go on to a smaller final stage after a set number of orbits. Scores carry over.</li>
     </ol>
-    <p>In a {F.name.toLowerCase()} tournament, {F.size} players play {first.orbits} orbits at {first.tables} tables of {first.seats}. The top {cut.at} then play {last.orbits} more at {last.tables} tables of {last.seats}. That is {boardsIn(F)} deals. The number of deals is fixed, and blinds never go up.</p>
+    <p>In a {F.name.toLowerCase()} tournament, {F.size} players play {first.orbits} orbits at {first.tables} tables of {first.seats}. The top {cut.at} then play {last.orbits} more at {last.tables} tables of {last.seats}. That is {boardsIn(F)} deals. A tournament with no cut has a single stage: all {open.size} players stay in for {orbitsIn(open)} orbits, enough for each of them to be compared with every other player at least once. The number of deals is fixed, and blinds never go up.</p>
     <div className="scroll"><table><thead><tr><th className="l">Tournament</th><th>Players</th><th>Cut to</th><th>Orbits</th><th>Deals</th></tr></thead>
-      <tbody>{Object.values(FORMATS).map((f) => <tr key={f.name}><td className="l">{f.name}</td><td>{f.size}</td><td>{cutsIn(f).map((c) => c.at).join(", then ")}</td><td>{orbitsIn(f)}</td><td>{boardsIn(f)}</td></tr>)}</tbody></table></div>
+      <tbody>{Object.values(FORMATS).map((f) => <tr key={f.name}><td className="l">{f.name}</td><td>{f.size}</td><td>{cutsIn(f).map((c) => c.at).join(", then ") || "no cut"}</td><td>{orbitsIn(f)}</td><td>{boardsIn(f)}</td></tr>)}</tbody></table></div>
     <p>Bots take any seats left empty. In a live tournament you have 30 seconds to act. You can join late until orbit {LATE.lastOrbit} is over, and each orbit you missed scores {pct(LATE.missedPct, 0)} of the possible matchpoints and {impText(MISSED_IMPS, 0)}.</p>
 
     <h3>The scoring</h3>
