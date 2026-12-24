@@ -1,13 +1,71 @@
 rules_version = '2';
-// No logins yet, so anyone with the site can read and write the game data. These rules only limit it
-// to the documents the game uses. Paste them into Firebase console > Firestore Database > Rules.
+// Paste these into Firebase console > Firestore Database > Rules. A deploy does not publish them.
+// People can play with just a username, so seats without a uid stay open to anyone with the site. A username or a
+// seat that belongs to an account can only be used by that account.
 service cloud.firestore {
   match /databases/{database}/documents {
+    // The same key and pattern as userKey() and goodName() in src/engine. Other names can't belong to an account.
+    function key(name) { return name.trim().replace('\\s+', ' ').lower(); }
+    function canBeOwned(k) { return k.matches("^[a-z0-9][a-z0-9 ._'-]{1,17}$"); }
+    function nameDoc(k) { return /databases/$(database)/documents/names/$(k); }
+    // Nobody's account has this username, or it is the caller's.
+    function mayUse(k) {
+      return !canBeOwned(k) || !exists(nameDoc(k)) || (request.auth != null && get(nameDoc(k)).data.uid == request.auth.uid);
+    }
+    // Not an account's seat, or the caller's.
+    function mine(seat) { return !('uid' in seat) || (request.auth != null && seat.uid == request.auth.uid); }
+
+    // Who owns each username. Both documents are written together, once, and never change.
+    match /names/{k} {
+      allow get: if true;
+      allow create: if request.auth != null && canBeOwned(k) && request.resource.data.keys().hasOnly(['uid', 'name'])
+        && request.resource.data.uid == request.auth.uid && key(request.resource.data.name) == k && request.resource.data.name.size() <= 18
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.name == request.resource.data.name;
+    }
+    match /users/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid && request.resource.data.keys().hasOnly(['name'])
+        && getAfter(nameDoc(key(request.resource.data.name))).data.uid == uid;
+    }
+
     match /tourneys/{t} {
       allow read: if true;
       allow create: if request.resource.data.keys().hasAll(['id', 'seed', 'format', 'startAt']) && request.resource.data.id == t;
-      match /slots/{s} { allow read, write: if true; }
-      match /logs/{l} { allow read, create, update: if true; }
+      match /slots/{s} {
+        allow read: if true;
+        allow create: if mine(request.resource.data) && seatIsWhole() && mayUse(key(request.resource.data.name));
+        allow update: if mine(resource.data) && mine(request.resource.data) && seatIsWhole()
+          && request.resource.data.pid == resource.data.pid && ('uid' in request.resource.data) == ('uid' in resource.data)
+          && (request.resource.data.name == resource.data.name || mayUse(key(request.resource.data.name)));
+        allow delete: if mine(resource.data);
+        function seatIsWhole() {
+          let d = request.resource.data;
+          return d.name is string && d.name.size() <= 40 && d.pid is string && (!('uid' in d) || d.pid == d.uid);
+        }
+      }
+      match /logs/{l} {
+        allow read: if true;
+        allow create: if request.resource.data.keys().hasOnly(['acts']) && request.resource.data.acts is map && myLog();
+        // Saved actions stay as they are; new ones can be added. In a stand-alone game each entry grows as the orbit is played.
+        allow update: if request.resource.data.keys().hasOnly(['acts']) && myLog() && changes().removedKeys().size() == 0
+          && (changes().changedKeys().size() == 0 || isGame());
+        function changes() { return request.resource.data.acts.diff(resource.data.acts); }
+        function isGame() { return get(/databases/$(database)/documents/tourneys/$(t)).data.format == 'game'; }
+        // In a stand-alone game a log has the same id as its player's seat.
+        function seat() { return /databases/$(database)/documents/tourneys/$(t)/slots/$(l); }
+        function myLog() { return !exists(seat()) || mine(get(seat()).data); }
+      }
+    }
+    // Player stats: one document for each player in each tournament. Counts can only go up.
+    match /stats/{s} {
+      allow read: if true;
+      allow create: if ok();
+      allow update: if ok() && request.resource.data.user == resource.data.user && request.resource.data.hands >= resource.data.hands;
+      function ok() {
+        let d = request.resource.data;
+        return d.id == s && d.user is string && d.user.size() > 0 && d.user.size() <= 40 && d.hands is int && d.at is int && mayUse(d.user);
+      }
     }
   }
 }

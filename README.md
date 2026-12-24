@@ -18,6 +18,12 @@ your stack is compared with the players who sat in your seat, with your cards, a
 - **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores 40% for each orbit missed. Both numbers are in `LATE` in `src/engine/tournament.js`.
 - **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit the Balanced bot takes over until you come back.
 
+## Player stats
+
+VPIP, PFR, 3-bet, aggression and the rest are counted after every orbit and saved under the player's username, with no password.
+Two people using the same name share one set of stats. Hands where the clock or the autopilot acted for the player are left out.
+Each tournament's counts are saved as played, not worked out again later, because changing the bots changes how old logs replay.
+
 ## Running it
 
 ```bash
@@ -29,6 +35,12 @@ npm run sim            # how each player type does over many hands
 ```
 
 Games against bots need no server and are saved in the browser.
+
+### Accounts
+Anyone can play with just a username. An account (email and password) reserves one username, and only that account can then play under it or add to its stats.
+Emails stay in Firebase Authentication; `names/` and `users/` in Firestore hold the username only. Usernames can't be changed.
+To switch accounts on: Firebase console, Authentication, Get started, enable **Email/Password**, then publish `firestore.rules`.
+Until both are done, sign-up says it isn't available or can't save a username, and playing without an account works as before.
 
 ### Admin view
 **Admin** at the bottom of the lobby lists every live tournament with its players, orbit scores and standings. The password is in `src/ui/Admin.jsx` and ships with the site, so it keeps the page out of the way but does not protect the data. The final result is saved with each tournament when it ends, so later engine changes don't alter it.
@@ -54,5 +66,6 @@ is for friendly games, not for prizes.
 - `src/engine/profiles.js` player types and how often each is drawn
 - `src/engine/tournament.js` formats, scoring, cuts, late entry
 - `src/engine/movements.js` who sits where, made by `scripts/make-movements.mjs`
+- `src/engine/stats.js` what each player stat counts
 - `src/store/` saving: browser only, Firebase, or claude.ai
 - `src/ui/` screens

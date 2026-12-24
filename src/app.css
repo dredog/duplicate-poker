@@ -87,3 +87,9 @@ caption{text-align:left;color:var(--dim);font-size:14px;padding-bottom:4px}
 @media(prefers-reduced-motion:no-preference){.plate{transition:border-color .2s,box-shadow .2s,opacity .2s}}
 .admin summary{display:flex;justify-content:space-between;gap:12px;align-items:center;list-style:none}.admin summary::-webkit-details-marker{display:none}.admin summary small{display:block;font-weight:400;color:var(--dim);font-size:13px}.admin h3{margin:8px 0 2px}.admin .stand{margin-top:10px}
 form{display:flex;flex-direction:column;gap:14px}
+/* player stats */
+.lookup{display:flex;flex-direction:row;gap:8px;align-items:flex-end}.lookup .field{flex:1}
+.stats{display:grid;gap:0}.stats>div{display:grid;grid-template-columns:1fr auto;gap:0 14px;padding:9px 4px;border-bottom:1px solid var(--line)}
+.stats dt{font-weight:700}.stats dd{grid-row:1/3;grid-column:2;text-align:right;font-variant-numeric:tabular-nums}.stats dd b{display:block;font-size:22px;line-height:1.15;color:var(--gold)}.stats dd small{font-size:13px;color:var(--dim)}.stats p{font-size:14px;color:var(--dim)}
+.stats .few dd b{color:var(--dim)}
+.me{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:10px;padding:4px 14px}.me b{color:var(--gold)}
