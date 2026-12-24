@@ -28,6 +28,7 @@ export async function claudeStore() {
   let chain = Promise.resolve()
   const queue = (f) => { const p = chain.then(f, f); chain = p.catch(() => {}); return p }
   const T = (id) => "tourneys/" + id
+  const allStats = () => new Promise((ok, no) => { const off = db.collection("stats").onSnapshot((s) => { ok(s.docs.map((d) => d.data()).filter((r) => r && r.user)); setTimeout(() => off()) }, no) })
   return {
     kind: "claude", live: true, uid, readOnly: canWrite === false,
     create: (t) => queue(async () => { await db.doc(T(t.id)).set(t); return t }),
@@ -47,6 +48,11 @@ export async function claudeStore() {
     async extend(id, who, key, log) {
       let how; await queue(() => locked(`${T(id)}/logs/${who}`, (o) => { how = mergeLog(o.acts?.[key], log); return how === "write" ? { acts: { ...o.acts, [key]: log } } : null }))
       return how !== "clash"
+    },
+    stats: {
+      put: (rec, newer) => queue(() => locked("stats/" + rec.id, (o) => (newer(rec, o.id ? o : null) ? rec : null))),
+      of: async (user) => (await allStats()).filter((r) => r.user === user),
+      recent: async () => (await allStats()).sort((a, b) => b.at - a.at).slice(0, 40),
     },
   }
 }

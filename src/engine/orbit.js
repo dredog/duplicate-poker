@@ -68,15 +68,15 @@ export function act(st, a) {
     else to = Math.max(L.min, Math.min(L.max, to))
   }
   if (kind === "f" && L.toCall === 0) kind = "c"
-  if (kind === "f") { st.folded[s] = true; st.hist.push({ s, st: st.street, a: "f" }) }
+  if (kind === "f") { st.folded[s] = true; st.hist.push({ s, st: st.street, a: "f", can: L.canRaise }) }
   else if (kind === "r") {
     const size = to - st.cur, prev = st.cur, pot = potOf(st)
     put(st, s, to - st.bet[s])
     // An all-in for less than a full raise does not let players who already acted raise again.
     if (size >= st.lastRaise) { st.lastRaise = size; st.acted.fill(false) }
     st.cur = to
-    st.hist.push({ s, st: st.street, a: prev === 0 ? "b" : "r", to, frac: (to - prev) / Math.max(pot, 1), allin: st.chips[s] === 0 })
-  } else { put(st, s, L.toCall); st.hist.push({ s, st: st.street, a: L.toCall ? "c" : "x", amt: L.toCall, allin: L.toCall > 0 && st.chips[s] === 0 }) }
+    st.hist.push({ s, st: st.street, a: prev === 0 ? "b" : "r", to, frac: (to - prev) / Math.max(pot, 1), allin: st.chips[s] === 0, can: true })
+  } else { put(st, s, L.toCall); st.hist.push({ s, st: st.street, a: L.toCall ? "c" : "x", amt: L.toCall, allin: L.toCall > 0 && st.chips[s] === 0, can: L.canRaise }) }
   st.acted[s] = true
   st.k++
   advance(st, s)

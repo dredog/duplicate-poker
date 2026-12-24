@@ -1,7 +1,7 @@
 // Shared storage on Firebase Firestore, used by the Vercel site.
 import { initializeApp } from "firebase/app"
 import { mergeLog } from "../engine/games.js"
-import { getFirestore, doc, collection, getDoc, getCountFromServer, setDoc, deleteDoc, onSnapshot, runTransaction, query, orderBy, limit } from "firebase/firestore"
+import { getFirestore, doc, collection, getDoc, getCountFromServer, setDoc, deleteDoc, onSnapshot, runTransaction, query, orderBy, limit, where, getDocs } from "firebase/firestore"
 export function firebaseStore(env) {
   const db = getFirestore(initializeApp({
     apiKey: env.VITE_FIREBASE_API_KEY, authDomain: env.VITE_FIREBASE_AUTH_DOMAIN, projectId: env.VITE_FIREBASE_PROJECT_ID,
@@ -28,6 +28,11 @@ export function firebaseStore(env) {
     async extend(id, who, key, log) {
       let how; await change(at(id, "logs", who), (o) => { how = mergeLog(o.acts?.[key], log); return how === "write" ? { acts: { ...o.acts, [key]: log } } : null })
       return how !== "clash"
+    },
+    stats: {
+      put: (rec, newer) => change(doc(db, "stats", rec.id), (o) => (newer(rec, o.id ? o : null) ? rec : null)),
+      of: async (user) => (await getDocs(query(collection(db, "stats"), where("user", "==", user)))).docs.map((d) => d.data()),
+      recent: async () => (await getDocs(query(collection(db, "stats"), orderBy("at", "desc"), limit(40)))).docs.map((d) => d.data()),
     },
   }
 }

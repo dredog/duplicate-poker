@@ -4,6 +4,7 @@
 import { rngFrom, shuffle } from "./cards.js"
 import { createOrbit, startHand, act } from "./orbit.js"
 import { drawTypes, BOT_NAMES, BOTS } from "./profiles.js"
+import { countHand, emptyStats, userKey } from "./stats.js"
 import { scoreSeat, SB, BB, ANTE } from "./tournament.js"
 
 export const GAME = "game", GAME_SEATS = 6, MIN_DEALS = 6, MAX_DEALS = 120
@@ -66,4 +67,12 @@ export function scoreGame(t, slots, logs, cache = {}) {
   finished.forEach((p, i) => { p.place = i + 1 })
   const playing = players.filter((p) => !p.done).sort((a, b) => b.played - a.played || a.at - b.at)
   return { orbits: N, players: [...finished, ...playing], finished: finished.length }
+}
+
+// The saved stats for one player's hands so far, in the form statRecord() uses for tournaments. There is no place,
+// because it can move for as long as people keep playing, and a record with a place is never replaced.
+export function gameStats(t, p, now) {
+  const c = emptyStats(), ended = p.runs.filter((st) => st.done), scored = p.scores.filter(Boolean)
+  for (const st of ended) for (const h of st.results) countHand(h, mySeatIn(st), c)
+  return { id: `${t.id}_${p.key}`, user: userKey(p.name), name: p.name, game: t.id, title: t.name || "", live: false, done: p.done, at: now, orbits: scored.length, pct: scored.reduce((a, s) => a + s.pct, 0), place: 0, of: 0, ...c }
 }

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createOrbit, startHand, act, seatName } from "../engine/orbit.js"
 import { decide } from "../engine/bots.js"
 import { typeName } from "../engine/profiles.js"
-import { replay, gameSpec, scoreGame, mySeatIn, dealsInOrbit, mergeLog } from "../engine/games.js"
+import { replay, gameSpec, scoreGame, gameStats, mySeatIn, dealsInOrbit, mergeLog } from "../engine/games.js"
+import { saveStats } from "../store/stats.js"
+import { PlayerTypes, useTypeName } from "./PlayerTag.jsx"
 import Table, { BetControls } from "./Table.jsx"
 import { orbitsText } from "./Games.jsx"
 import { Page, MiniCards, playDing, playChips, signed, tone, ord, pct } from "./bits.jsx"
@@ -46,6 +48,9 @@ export default function Game({ t, store, pid, name, setName, onExit, onProgress 
   const my = res?.players.find((p) => p.key === me), played = my?.played
   useEffect(() => { if (played != null) onProgress(t, played) }, [played]) // eslint-disable-line
 
+  const scored = my?.scores.filter(Boolean).length
+  useEffect(() => { if (my?.ended) saveStats(gameStats(t, my, Date.now())) }, [my?.ended, scored]) // eslint-disable-line
+
   if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || "Loading…"}</p></Page>
   const warn = (err || unsaved) && <div className="banner bad" role="alert">{unsaved ? "Your last actions aren't saved yet. Still trying, so keep this page open." : err}</div>
   const home = () => { setView({ v: "home" }); scrollTo(0, 0) }, play = () => { setErr(""); setView({ v: "play", o: my?.ended || 0 }) }
@@ -74,7 +79,7 @@ export default function Game({ t, store, pid, name, setName, onExit, onProgress 
     {my?.ended > 0 && <><h3>Your orbits</h3><div className="formats">{my.scores.slice(0, my.ended).map((s, o) => <button key={o} onClick={() => { setView({ v: "score", o }); scrollTo(0, 0) }}><b>Orbit {o + 1}</b><span className={s ? tone(s.pct - .5) : ""}>{s ? pct(s.pct) : "no comparison yet"}</span></button>)}</div></>}
     <Invite t={t} />
     <h3>Players</h3>
-    {res.players.length ? <Board res={res} me={me} t={t} /> : <p className="note">Nobody has played yet. Be the first.</p>}
+    {res.players.length ? <PlayerTypes names={res.players.map((p) => p.name)}><Board res={res} me={me} t={t} /></PlayerTypes> : <p className="note">Nobody has played yet. Be the first.</p>}
     <h3>The bots at every table</h3>
     <ul className="names">{t.opponents.map((b, i) => <li key={i}>{b.name}{t.reveal || my?.done ? ` · ${typeName(b.type)}` : ""}</li>)}</ul>
   </Page>
@@ -83,9 +88,11 @@ export default function Game({ t, store, pid, name, setName, onExit, onProgress 
 function Board({ res, me, t }) {
   return <table className="stand"><thead><tr><th>#</th><th className="l">Player</th><th>Score</th><th>vs field</th></tr></thead>
     <tbody>{res.players.map((p) => <tr key={p.key} className={(p.key === me ? "me " : "") + (p.done ? "" : "below")}><td>{p.pct != null && p.place ? p.place : ""}</td>
-      <td className="l">{p.key === me ? "You" : p.name}{!p.done && <em className="tag">{p.played} of {t.deals} played</em>}</td>
+      <td className="l">{p.key === me ? "You" : p.name}<TypeTag name={p.name} />{!p.done && <em className="tag">{p.played} of {t.deals} played</em>}</td>
       <td><b>{p.pct != null ? pct(p.pct) : "–"}</b></td><td className={tone(p.diff)}>{p.pct != null ? signed(p.diff, 1) + " bb" : "–"}</td></tr>)}</tbody></table>
 }
+
+const TypeTag = ({ name }) => { const type = useTypeName(name); return type ? <em className="tag human">{type}</em> : null }
 
 function Invite({ t }) {
   const [said, setSaid] = useState(""), link = __CLAUDE_PAGE__ ? "" : location.origin + location.pathname + "#" + t.id

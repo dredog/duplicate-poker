@@ -3,9 +3,10 @@ import assert from "node:assert/strict"
 import { rngFrom } from "../src/engine/cards.js"
 import { act, legal, startHand, createOrbit } from "../src/engine/orbit.js"
 import { decide } from "../src/engine/bots.js"
-import { makeGame, gameSpec, replay, scoreGame, mergeLog, orbitCount, dealsInOrbit, mySeatIn, newCode, isCode, isGame, GAME_SEATS } from "../src/engine/games.js"
+import { makeGame, gameSpec, replay, scoreGame, mergeLog, orbitCount, dealsInOrbit, mySeatIn, newCode, isCode, isGame, GAME_SEATS, gameStats } from "../src/engine/games.js"
 
 import { BOTS } from "../src/engine/profiles.js"
+import { isNewer } from "../src/engine/stats.js"
 const game = (deals, seed = "g1") => makeGame({ id: "ABCDEF", seed, deals, stack: 1000 })
 // Play one orbit the way the page does. `pick` chooses for the person.
 function playOrbit(t, o, pick) {
@@ -62,3 +63,9 @@ test("one player alone has no score yet", () => {
   assert.equal(r.players[0].pct, null); assert.equal(r.players[0].done, true)
 })
 test("codes are recognised", () => { for (let i = 0; i < 200; i++) assert.ok(isCode(newCode())); assert.ok(!isCode("dec24-10pm") && !isCode("lobby")) })
+test("stats count every finished orbit, and a score only once someone else has played", () => {
+  const t = game(12), logs = { a: playAll(t, wild("a")), b: playAll(t, wild("b"), 1) }, slots = { a: { name: "Ann  B", pid: "a" }, b: { name: "b", pid: "b" } }
+  const alone = gameStats(t, scoreGame(t, { a: slots.a }, logs).players[0], 5), both = gameStats(t, scoreGame(t, slots, logs).players.find((p) => p.key === "a"), 6)
+  assert.equal(alone.user, "ann b"); assert.equal(alone.orbits, 0); assert.equal(both.orbits, 1); assert.equal(both.done, true)
+  assert.ok(alone.hands > 0 && alone.hands <= 12 && alone.hands === both.hands); assert.ok(isNewer(both, alone) && !isNewer(alone, both))
+})
