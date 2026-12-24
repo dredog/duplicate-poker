@@ -2,12 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { compute, openSeats, botField, FORMATS, LATE, boardsIn } from "../engine/tournament.js"
 import { seatOf } from "../store/index.js"
 import Play from "./Play.jsx"
+import { PlayerTypes, useTypeName } from "./PlayerTag.jsx"
 import Standings from "./Standings.jsx"
 import { Page, Countdown, clockTime, useNow, pct } from "./bits.jsx"
 import { shape } from "./Lobby.jsx"
 
 // A live tournament: sign-up before the start, late entry early on, watching after that.
-export default function Live({ t, store, who, onExit, onFinish, onAccount }) {
+const Signed = ({ p, you }) => { const type = useTypeName(p.name); return <li className="human">{p.name}{you ? " (you)" : ""}{type && <small> {type}</small>}</li> }
+export default function Live(props) {
+  const [names, setNames] = useState([])
+  return <PlayerTypes names={names}><Event {...props} setNames={setNames} /></PlayerTypes>
+}
+function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
   const [data, setData] = useState(null), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [slow, setSlow] = useState(false), [watching, setWatching] = useState(false), [taken, setTaken] = useState(false)
   useEffect(() => {
     const i = setTimeout(() => setSlow(true), 10000)
@@ -16,6 +22,8 @@ export default function Live({ t, store, who, onExit, onFinish, onAccount }) {
   }, [t.id, store])
   const now = useNow(1000), F = FORMATS[t.format], cache = useRef({})
   const slots = data?.slots || {}, people = Object.values(slots), mine = Object.keys(slots).find((i) => who.pids.includes(slots[i].pid))
+  const signed = people.map((p) => p.name).join("\n")
+  useEffect(() => setNames(signed ? signed.split("\n") : []), [signed, setNames])
   const begun = now >= t.startAt && people.length > 0
   const res = useMemo(() => (data && begun ? compute(t, data.slots, data.logs, cache.current) : null), [t, data, begun])
   const any = !!data && Object.values(data.logs).some((l) => Object.keys(l).length), g = res ? res.g : 0
@@ -43,7 +51,7 @@ export default function Live({ t, store, who, onExit, onFinish, onAccount }) {
     {err && <p className="bad" role="alert">{err}</p>}
     {taken && <p className="bad" role="alert">{who.name} belongs to an account. If it's yours, <button className="link inline" onClick={onAccount}>sign in</button>. Otherwise go back and pick another username.</p>}
     <h3>{people.length} {people.length === 1 ? "player" : "players"} signed up. Bots fill the other {F.size - people.length} seats.</h3>
-    <ul className="names">{people.sort((a, b) => a.at - b.at).map((p) => <li key={p.pid} className="human">{p.name}{who.pids.includes(p.pid) ? " (you)" : ""}</li>)}{botField(t).map((b, i) => (slots[i] ? null : <li key={i}>{b.name}</li>))}</ul>
+    <ul className="names">{people.sort((a, b) => a.at - b.at).map((p) => <Signed key={p.pid} p={p} you={who.pids.includes(p.pid)} />)}{botField(t).map((b, i) => (slots[i] ? null : <li key={i}>{b.name}</li>))}</ul>
     {mine != null && !begun && <button className="link" onClick={() => store.leave(t.id, mine)}>Give up my seat</button>}
     {res && !mine && <button className="link" onClick={() => setWatching(true)}>Just watch the standings</button>}
   </Page>

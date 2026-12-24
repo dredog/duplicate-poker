@@ -7,6 +7,7 @@ export const STATS = [
   { group: "Before the flop", items: [
     { key: "vpip", name: "VPIP", how: "Hands where you put chips in by choice before the flop. Posting a blind doesn't count." },
     { key: "pfr", name: "PFR", how: "Hands you raised before the flop." },
+    { key: "limp", name: "Limp", how: "How often you just called the big blind when nobody had come in yet." },
     { key: "three", name: "3-bet", how: "How often you re-raised when facing one raise." },
     { key: "f3b", name: "Fold to 3-bet", how: "How often you folded after your open was re-raised." },
     { key: "steal", name: "Steal", how: "How often you raised from CO, BTN or SB when everyone before you folded." },
@@ -48,6 +49,7 @@ export function countHand(h, s, c) {
   let raises = 0, opener = -1, entered = false, saw3 = false, stolen = false
   for (const x of pre) {
     if (x.s === s) {
+      if (!entered && x.can && off !== 2) add("limp", x.a === "c")
       // On the button, in the cutoff or in the small blind, with nobody in yet.
       if (!entered && raises === 0 && x.can && late(off)) add("steal", x.a === "r")
       if (raises === 1 && opener !== s && x.can) add("three", x.a === "r")
@@ -103,3 +105,19 @@ export function statRecord(t, res, id, now) {
 }
 // Is record `a` further along than `b`? A finished tournament is never replaced.
 export const isNewer = (a, b) => !b || (!b.place && a.hands >= b.hands && a.orbits >= b.orbits && (a.hands > b.hands || a.orbits > b.orbits || a.place > 0))
+
+// Which of the site's player types someone plays most like, as a key of TYPES, or null with too few hands.
+// VPIP, PFR and aggression decide it, because they settle soonest and say the most about a player.
+// The cut-offs come from measuring the bots with these same stats at 5 to 7 players with an ante, where
+// everyone plays more hands than in the usual 6-max guides. `npm run types` prints the measurements.
+export const TAG_HANDS = 100
+export function playerType(s) {
+  if (s.hands < TAG_HANDS) return null
+  const vpip = statValue(s, "vpip") || 0, pfr = statValue(s, "pfr") || 0, limp = statValue(s, "limp") || 0, afq = statValue(s, "afq") ?? .45
+  if (vpip < .21) return "nit"
+  if (pfr < vpip * .42) return limp > .25 ? "limper" : "station"
+  if (vpip > .37 && afq > .52) return "maniac"
+  if (vpip > .36 && afq < .35) return "station"
+  if (vpip < .28 && afq > .47) return "tag"
+  return "balanced"
+}

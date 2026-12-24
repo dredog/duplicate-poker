@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
-import { STATS, emptyStats, addStats, statValue, userKey } from "../engine/stats.js"
+import { STATS, emptyStats, addStats, statValue, userKey, playerType, TAG_HANDS } from "../engine/stats.js"
+import { TYPES } from "../engine/profiles.js"
 import { loadStats, recentPlayers } from "../store/stats.js"
 import { Page, pct, ord } from "./bits.jsx"
 
@@ -19,6 +20,7 @@ export default function Stats({ name, onBack }) {
   useEffect(() => { let on = true; recentPlayers().then((r) => on && setRecent(r)); return () => { on = false } }, [])
   const look = (n) => { setTyped(n); setWho(n) }
   const all = data?.rows || [], rows = all.filter((r) => only === "all" || r.live === (only === "live")), s = rows.reduce(addStats, emptyStats())
+  const total = all.reduce(addStats, emptyStats()), type = TYPES[playerType(total)]
   const orbits = rows.reduce((a, r) => a + r.orbits, 0), score = rows.reduce((a, r) => a + r.pct, 0)
   return <Page wide onBack={onBack}><h2>{user ? all[0]?.name || who.trim() : "Player stats"}</h2>
     <form className="lookup" onSubmit={(e) => { e.preventDefault(); look(typed.trim()) }}>
@@ -28,6 +30,7 @@ export default function Stats({ name, onBack }) {
     {data && !data.shared && <p className="note">These are the games saved in this browser only. The shared stats can't be reached right now.</p>}
     {data && !all.length && <p className="sub">No hands recorded for this name yet. Stats are added after every orbit.</p>}
     {all.length > 0 && <>
+      <div className="where">{type ? <><b>{type.name}</b><br />{type.how}</> : <>Your player type shows after {TAG_HANDS} hands. {TAG_HANDS - total.hands} to go.</>}</div>
       <div className="pick"><span>Games</span>{[["all", "All"], ["live", "Live"], ["bots", "Against bots"]].map(([v, l]) => <button key={v} className={"chip " + (v === only ? "on" : "")} aria-pressed={v === only} onClick={() => setOnly(v)}>{l}</button>)}</div>
       <div className="rate"><div><b>{s.hands.toLocaleString("en-US")}</b><small>hands</small></div><div><b>{rows.length}</b><small>{rows.length === 1 ? "tournament" : "tournaments"}</small></div><div><b>{orbits ? pct(score / orbits) : "–"}</b><small>average matchpoints</small></div></div>
       {STATS.map((g) => <section key={g.group}><h3>{g.group}</h3><dl className="stats">{g.items.map((x) => <div key={x.key} className={few(s, x) ? "few" : ""}>

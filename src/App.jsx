@@ -9,6 +9,7 @@ import Definitions from "./ui/Definitions.jsx"
 import Admin from "./ui/Admin.jsx"
 import Account from "./ui/Account.jsx"
 import Stats from "./ui/Stats.jsx"
+import { PlayerTypes } from "./ui/PlayerTag.jsx"
 import { sendStats } from "./store/stats.js"
 
 const newId = () => "t" + Math.random().toString(36).slice(2, 9)
@@ -17,7 +18,7 @@ const newSeed = () => Math.random().toString(36).slice(2) + Date.now().toString(
 function Solo({ game, onExit, onFinish }) {
   const [data, setData] = useState(() => localStore.read(game.t.id))
   useEffect(() => localStore.watch(game.t.id, setData), [game])
-  return <Play t={game.t} data={data} store={localStore} me={game.me} onExit={onExit} onFinish={(r) => onFinish(game.t, r, game.me)} />
+  return <PlayerTypes names={Object.values(data.slots).map((s) => s.name)}><Play t={game.t} data={data} store={localStore} me={game.me} onExit={onExit} onFinish={(r) => onFinish(game.t, r, game.me)} /></PlayerTypes>
 }
 
 export default function App() {

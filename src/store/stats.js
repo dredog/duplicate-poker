@@ -2,7 +2,7 @@
 // is lost while the server can't be reached. Unsent records are tried again on the next save or visit.
 import { box } from "./local.js"
 import { sharedStore } from "./index.js"
-import { isNewer } from "../engine/stats.js"
+import { isNewer, addStats, emptyStats, playerType } from "../engine/stats.js"
 
 const KEY = "dp.stats", KEEP = 300
 const mine = () => box.get(KEY, {})
@@ -46,4 +46,15 @@ export async function recentPlayers() {
   const store = await sharedStore()
   const rows = [...Object.values(mine()), ...(store.live ? await store.stats.recent().catch(() => []) : [])].sort((a, b) => b.at - a.at)
   return [...new Map(rows.map((r) => [r.user, r.name])).entries()].slice(0, 12)
+}
+// Type tags for a list of players, as { user: key of TYPES }. Players without enough hands are left out.
+// Looked up at most once every ten minutes for each name.
+const known = {}
+export async function playerTypes(users) {
+  const out = {}
+  await Promise.all([...new Set(users)].filter(Boolean).map(async (u) => {
+    if (!known[u] || Date.now() - known[u].at > 600e3) known[u] = { at: Date.now(), type: loadStats(u).then((d) => playerType(d.rows.reduce(addStats, emptyStats())), () => null) }
+    const k = await known[u].type; if (k) out[u] = k
+  }))
+  return out
 }
