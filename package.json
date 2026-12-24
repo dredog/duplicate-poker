@@ -12,6 +12,7 @@
     "sim": "node test/sim.mjs",
     "baseline": "node scripts/make-baseline.mjs",
     "types": "node test/types.mjs",
+    "award": "node scripts/award.mjs",
     "movements": "node scripts/make-movements.mjs"
   },
   "dependencies": {

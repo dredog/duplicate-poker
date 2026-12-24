@@ -5,6 +5,8 @@ import { saveResult } from "../engine/result.js"
 import { statRecord } from "../engine/stats.js"
 import { playerCoach } from "../engine/coach.js"
 import { saveStats } from "../store/stats.js"
+import { AWARDS } from "../awards.data.js"
+import { eventAwards } from "../engine/masterpoints.js"
 import Table, { BetControls } from "./Table.jsx"
 import Score from "./Score.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
@@ -108,7 +110,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   const bar = <header className="bar"><button className="link inline" onClick={onExit}>← Leave</button><span>{t.name || F.name}</span></header>
 
   if (ended && practice) return <PracticeEnd res={res} me={me} t={t} onExit={onExit} />
-  if (ended) return <Final res={res} me={me} t={t} F={F} onExit={onExit} />
+  if (ended) return <Final res={res} slots={data.slots} me={me} t={t} F={F} onExit={onExit} />
   const outAt = res.players[me]?.out
   if (outAt && g > 0 && !(orb && k >= 0)) return <Page wide onBack={onExit} back="Leave">
     <h2>You finished {ord(outAt.place)} of {F.size}</h2><p className="sub">The final stage is still being played. This list updates by itself.</p><Standings rows={wholeField(res)} me={me} cuts={cutLines(F, res.stage)} /></Page>
@@ -151,14 +153,16 @@ function Waiting({ res, me }) {
     <span>{x.run.done ? "finished" : `board ${x.run.st.hand + 1} of ${x.spec.hands}`}</span><span>{x.run.done ? "✓" : `${x.run.waiting.id === me ? "your" : x.run.waiting.name + "'s"} turn`}</span></li>)}</ul>
 }
 
-function Final({ res, me, t, F, onExit }) {
-  const my = res.standings.find((r) => r.id === me), coach = useMemo(() => playerCoach(res, me), [res, me])
+function Final({ res, slots, me, t, F, onExit }) {
+  const my = res.standings.find((r) => r.id === me), coach = useMemo(() => playerCoach(res, me), [res, me]), awards = useMemo(() => eventAwards(t, slots, res).rows, [t, slots, res]), won = awards.find((a) => a.id === me)
   return <Page wide onBack={onExit} back="Back to the lobby">
     <div className="over">{t.name || F.name} · Final result</div>
     <h2>{my ? (my.place === 1 ? "You won the tournament" : `You finished ${ord(my.place)} of ${F.size}`) : `${res.standings[0].name} won`}</h2>
     {my && <div className="big"><b>{pct(my.pct)}</b><span>average matchpoints over {my.n} orbits. 50% is an average score for the field.</span></div>}
     {my && <div className="strip" aria-label="Your score in each orbit">{res.players[me].pct.map((p, i) => <span key={i} title={`Orbit ${i + 1}: ${pct(p)}`}><i style={{ height: 6 + p * 44 }} className={p > .5 ? "up" : p < .5 ? "dn" : ""} /><small>{pct(p, 0)}</small></span>)}</div>}
-    <Standings rows={res.standings} me={me} reveal cuts={cutLines(F, 0, true)} caption="Players below a cut line keep the place they had when they missed it." />
+    {won && <div className="where in">You earned <b>{won.mp.toFixed(2)} masterpoints</b>.{AWARDS.some((e) => e.id === t.id) ? "" : " They join your total once the result has been checked."}</div>}
+    {t.official && my && !slots[me]?.uid && <p className="note">Masterpoints go to players with an account. Sign in before you take a seat next time to earn them.</p>}
+    <Standings rows={res.standings} me={me} awards={awards} reveal cuts={cutLines(F, 0, true)} caption="Players below a cut line keep the place they had when they missed it." />
     <Swings list={coach.worst} title="Boards worth another look" /><Swings list={coach.best} title="Your best boards" />
     {coach.all[0] > 0 && <p className="note">For advice from all your games, open “Your coach” in the lobby.</p>}
   </Page>
