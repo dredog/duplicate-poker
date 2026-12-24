@@ -27,6 +27,7 @@ export async function claudeStore() {
   let chain = Promise.resolve()
   const queue = (f) => { const p = chain.then(f, f); chain = p.catch(() => {}); return p }
   const T = (id) => "tourneys/" + id
+  const allStats = () => new Promise((ok, no) => { const off = db.collection("stats").onSnapshot((s) => { ok(s.docs.map((d) => d.data()).filter((r) => r && r.user)); setTimeout(() => off()) }, no) })
   return {
     kind: "claude", live: true, uid, readOnly: canWrite === false,
     create: (t) => queue(async () => { await db.doc(T(t.id)).set(t); return t }),
@@ -40,5 +41,10 @@ export async function claudeStore() {
     claim: (id, i, data) => queue(() => locked(`${T(id)}/slots/${i}`, (o) => (o.pid && o.pid !== data.pid ? null : data))),
     leave: (id, i) => queue(() => db.doc(`${T(id)}/slots/${i}`).delete()),
     act: (id, table, key, v) => queue(() => locked(`${T(id)}/logs/${table}`, (o) => (o.acts && key in o.acts ? null : { acts: { ...o.acts, [key]: v } }))),
+    stats: {
+      put: (rec, newer) => queue(() => locked("stats/" + rec.id, (o) => (newer(rec, o.id ? o : null) ? rec : null))),
+      of: async (user) => (await allStats()).filter((r) => r.user === user),
+      recent: async () => (await allStats()).sort((a, b) => b.at - a.at).slice(0, 40),
+    },
   }
 }

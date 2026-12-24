@@ -38,11 +38,13 @@ export const botAct = (st, auto) => {
   if (!seat.human) return decide(st)
   const held = seat.type; seat.type = st.spec.bots >= 2 ? STANDIN : "balanced"; const a = decide(st); seat.type = held; return a
 }
+// Play an action nobody chose, and mark it so that player stats leave it out.
+const actFor = (st, a) => { act(st, a); st.hist[st.hist.length - 1].auto = true }
 // Values in the action log: an action, "t" (clock ran out: check or fold) or "A" (clock ran out again: autopilot).
 export function applyLogged(st, v, auto, outs) {
   const id = st.spec.seats[st.toAct].id
-  if (v === "A") { auto[id] = true; act(st, botAct(st, auto)); return }
-  if (v === "t") { outs[id] = (outs[id] || 0) + 1; act(st, "f"); return }
+  if (v === "A") { auto[id] = true; actFor(st, botAct(st, auto)); return }
+  if (v === "t") { outs[id] = (outs[id] || 0) + 1; actFor(st, "f"); return }
   act(st, String(v))
 }
 // Play a table forward as far as the log allows.
@@ -51,7 +53,7 @@ export function runTable(spec, acts, startAuto) {
   while (!st.done) {
     if (st.phase !== "play") { startHand(st); continue }
     const seat = spec.seats[st.toAct]
-    if (isBot(seat, auto)) { act(st, botAct(st, auto)); continue }
+    if (isBot(seat, auto)) { actFor(st, botAct(st, auto)); continue }
     const v = acts[actKey(st)]
     if (v === undefined) return { st, auto, outs, done: false, waiting: { key: actKey(st), id: seat.id, name: seat.name } }
     applyLogged(st, v, auto, outs)

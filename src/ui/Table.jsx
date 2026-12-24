@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react"
 import { legal, potOf, seatName, posOf, STREETS } from "../engine/orbit.js"
 import { typeName } from "../engine/profiles.js"
+import { useTypeName } from "./PlayerTag.jsx"
 import { Card } from "./bits.jsx"
 
 function Seat({ st, s, me, spot, auto, reveal }) {
   const p = st.spec.seats[s], live = st.phase === "play", active = live && st.toAct === s, over = st.phase === "handOver"
+  const human = useTypeName(p.human && s !== me ? p.name : ""), type = p.human ? human : reveal ? typeName(p.type) : ""
   const out = st.out[s], folded = st.folded[s] && !out
   const last = [...st.hist].reverse().find((h) => h.s === s && h.st === st.street)
   const show = s === me || (over && st.last.showdown && !st.last.folded[s])
@@ -12,7 +14,7 @@ function Seat({ st, s, me, spot, auto, reveal }) {
   return <div className={`seat ${active ? "active" : ""} ${folded || out ? "folded" : ""} ${s === me ? "mine" : ""}`} style={spot}>
     <div className="plate">
       <div className="who"><span className={p.human ? "hum" : ""}>{s === me ? "You" : p.name}</span></div>
-      <div className={"pos" + (folded ? " fold" : "")}>{folded ? "Folded" : seatName(posOf(st, s), st.n)}{st.btn === s && <span className="btnchip">D</span>}{reveal && !p.human ? <small> {typeName(p.type)}</small> : null}{auto[p.id] ? <small> away</small> : null}</div>
+      <div className={"pos" + (folded ? " fold" : "")}>{folded ? "Folded" : seatName(posOf(st, s), st.n)}{st.btn === s && <span className="btnchip">D</span>}{type ? <small> {type}</small> : null}{auto[p.id] ? <small> away</small> : null}</div>
       <div className={"stack " + (st.chips[s] > st.spec.stack ? "up" : st.chips[s] < st.spec.stack ? "low" : "")}>{out ? "Out" : st.chips[s].toLocaleString("en-US")}</div>
       {live && st.bet[s] > 0 && <div className="bet">{st.bet[s]}</div>}
       {live && !folded && did && !active && <div className="did">{did}</div>}

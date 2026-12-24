@@ -1,7 +1,9 @@
 import { localStore, box } from "./local.js"
 import { claudeStore } from "./claude.js"
 export { localStore, box }
-export async function sharedStore() {
+let opened
+export const sharedStore = () => (opened = opened || open())
+async function open() {
   const c = await claudeStore().catch(() => null)
   if (c) return c
   if (!__CLAUDE_PAGE__ && import.meta.env.VITE_FIREBASE_PROJECT_ID) return (await import("./firebase.js")).firebaseStore(import.meta.env)
