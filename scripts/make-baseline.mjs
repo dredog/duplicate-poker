@@ -1,24 +1,32 @@
-// Measures the Balanced bot's own stats against a normal field and writes src/engine/baseline.js.
+// Measures what the Balanced bot does in whole tournaments and writes src/engine/baseline.js.
 // Player feedback compares people with these numbers, so run it again after changing the bots or the charts:
 //   npm run baseline
 import { writeFileSync } from "node:fs"
-import { createOrbit, startHand, act } from "../src/engine/orbit.js"
-import { decide } from "../src/engine/bots.js"
-import { drawTypes } from "../src/engine/profiles.js"
-import { rngFrom } from "../src/engine/cards.js"
+import { compute, BOTS } from "../src/engine/tournament.js"
 import { emptyStats, countHand } from "../src/engine/stats.js"
-import { emptyCoach, countSpots, TENDENCIES } from "../src/engine/coach.js"
+import { emptyCoach, countBoard, TENDENCIES, SITS } from "../src/engine/coach.js"
 
-const N = +process.argv[2] || 2000, s = emptyStats(), c = emptyCoach()
-for (let o = 0; o < N; o++) {
-  const n = [6, 5, 6, 7][o % 4], types = drawTypes(n, rngFrom("base|" + o)); types[o % n] = "balanced"
-  const st = createOrbit({ key: "base" + o, seats: types.map((type, id) => ({ id, name: "b", type })), stack: 1000, sb: 5, bb: 10, ante: 10, hands: n })
-  while (!st.done) {
-    if (st.phase === "play") { act(st, decide(st)); continue }
-    types.forEach((t, i) => { if (t === "balanced" && st.last.start[i] > 0 && st.last.hist.some((x) => x.s === i)) { countHand(st.last, i, s); countSpots(c, st.last, i) } })
-    startHand(st)
+const N = +process.argv[2] || 45, s = emptyStats(), c = emptyCoach()
+for (let i = 0; i < N; i++) {
+  const r = compute({ id: "b", seed: "baseline" + i, format: i % 3 ? "standard" : "three", stack: 1000, bots: BOTS }, {}, {})
+  for (const o of r.orbits) {
+    const rs = o.tables.map((t) => t.run.st.results)
+    rs.flat().forEach((h) => h.hist.forEach((x) => { delete x.auto }))   // bots' moves are marked as nobody's choice
+    o.tables.forEach((t, k) => t.spec.seats.forEach((p, seat) => {
+      if (p.type !== "balanced") return
+      rs[k].forEach((h, b) => { if (h.start[seat] > 0 && h.hist.some((x) => x.s === seat)) { countHand(h, seat, s); countBoard(c, h, seat, rs.filter((_, j) => j !== k).map((q) => q[b])) } })
+    }))
   }
 }
-const at = (k) => (TENDENCIES[k].src === "coach" ? c : s)[k], out = Object.fromEntries(Object.keys(TENDENCIES).map((k) => [k, Math.round(at(k)[0] / at(k)[1] * 1000) / 1000]))
-writeFileSync(new URL("../src/engine/baseline.js", import.meta.url), `// Made by scripts/make-baseline.mjs from ${s.hands} hands. How often the Balanced bot does each thing.\nexport const BASELINE = ${JSON.stringify(out)}\n`)
-console.log(s.hands, "hands", out, "\nwsd", s.wsd, "charts", Object.fromEntries(["oLoose", "oTight", "dLoose", "dTight", "limp"].map((k) => [k, c[k]])))
+const round = (x, n) => Math.round(x * n) / n, at = (k) => (TENDENCIES[k].src === "coach" ? c : s)[k]
+const rates = Object.fromEntries(Object.keys(TENDENCIES).map((k) => [k, round(at(k)[0] / at(k)[1], 1000)]))
+const sits = Object.fromEntries(Object.keys(SITS).map((k) => [k, round(c[k][1] / c[k][0], 10)]))
+writeFileSync(new URL("../src/engine/baseline.js", import.meta.url), `// Made by scripts/make-baseline.mjs from ${s.hands} hands.
+// How often the Balanced bot does each thing.
+export const BASELINE = ${JSON.stringify(rates)}
+// Big blinds a board it gains on the same cards elsewhere, by how the boards parted. These aren't zero: a player
+// who stays to the end did so partly because the hand was going well.
+export const USUAL = ${JSON.stringify(sits)}
+`)
+console.log(s.hands, "hands", rates, sits, Object.fromEntries(Object.keys(SITS).map((k) => [k, c[k][0]])))
+console.log("charts", Object.fromEntries(["oLoose", "oTight", "dLoose", "dTight", "limp"].map((k) => [k, c[k].join(" of ")])))

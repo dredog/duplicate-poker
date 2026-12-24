@@ -103,7 +103,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
 
   const reveal = t.reveal || res.done
   const away = !!res.auto[me] && slot && !(slot.back > res.g)
-  const awayBar = away && <div className="banner">You were away, so the Balanced bot is playing your seat. <button className="chip on" onClick={() => store.claim(t.id, me, { ...slot, back: res.g + 1 }).catch(() => setErr("Couldn't save that. Try again."))}>I'm back next orbit</button></div>
+  const awayBar = away && <div className="banner">You were away, so a stand-in bot is playing your seat. <button className="chip on" onClick={() => store.claim(t.id, me, { ...slot, back: res.g + 1 }).catch(() => setErr("Couldn't save that. Try again."))}>I'm back next orbit</button></div>
   const bar = <header className="bar"><button className="link inline" onClick={onExit}>← Leave</button><span>{t.name || F.name}</span></header>
 
   if (ended) return <Final res={res} me={me} t={t} F={F} onExit={onExit} />

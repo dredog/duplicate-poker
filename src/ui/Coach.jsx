@@ -8,7 +8,7 @@ const boards = (n) => `${n} ${n === 1 ? "board" : "boards"}`
 const DID = { // what happened, seen from my seat
   pass: (n) => `You folded before the flop. ${others(n)} played on.`, enter: (n) => `You played. ${others(n)} folded before the flop.`,
   quit: (n) => `You folded after the flop. ${others(n)} stayed to the end.`, hang: (n) => `You stayed to the end. ${others(n)} folded after the flop.`,
-  same: (n) => `You and ${others(n).toLowerCase()} all stayed in.`,
+  same: (n) => (n === 1 ? "You and one other player both stayed in." : `You and ${n} others all stayed in.`),
 }
 const others = (n) => (n === 1 ? "One other player" : `${n} others`)
 
@@ -22,11 +22,11 @@ export function Swings({ list, title }) {
 }
 
 function Tip({ a, i }) {
-  const s = a.sitStat, cost = s && s.mean < 0
+  const s = a.sitStat, worse = s && s.mean < s.usual
   return <li><h3>{i + 1}. {a.title}{!a.clear && <em className="tag">early sign</em>}</h3>
     <p className="nums">{WHAT[a.name]} <b>{pct(a.p, 0)}</b> of the time, {a.did} of {a.n}. The Balanced bot does it <b>{pct(a.base, 0)}</b>.</p>
     <p>{a.hurts}</p><p><b>Try this:</b> {a.fix}</p>
-    {s && <p className="note">{SITS[s.k].you}: {boards(s.n)}, and you came out <b className={tone(s.mean)}>{signed(s.mean, 1)} bb</b> a board against the same cards. {cost ? (s.t < -2 ? "That is costing you chips." : "It may be costing you, but it's too early to be sure.") : "So far it hasn't cost you."}</p>}</li>
+    {s && <p className="note">{SITS[s.k].you}: {boards(s.n)}, and you came out <b className={tone(s.mean)}>{signed(s.mean, 1)} bb</b> a board against the same cards. Balanced averages {signed(s.usual, 1)}. {!worse ? "So far this hasn't cost you." : s.t < -2 ? "This is costing you chips." : "It may be costing you, but it's too early to be sure."}</p>}</li>
 }
 const WHAT = {
   vpip: "You put chips in by choice before the flop", pfr: "You raise before the flop", three: "You re-raise when facing one raise", f3b: "You fold your open to a 3-bet",
@@ -53,9 +53,9 @@ export default function Coach({ name, onBack, onStats, onPractice }) {
       : <div className="where in"><b>No clear leaks yet.</b> Your numbers are close to the Balanced bot's, or there aren't enough hands to tell them apart.</div>}
     {onPractice && <button className="b green full" onClick={onPractice}>Practice against bots that use this</button>}
     {sits.length > 0 && <><h3>Same cards, different choices</h3>
-      <p className="note">Everyone here held your exact cards in your exact seat, so this isn't about good or bad cards. Opponents still act differently, so small samples swing a lot.</p>
-      <div className="scroll"><table className="sits"><thead><tr><th className="l">What happened</th><th>Boards</th><th>You against them</th></tr></thead>
-        <tbody>{sits.map((x) => <tr key={x.k}><td className="l">{SITS[x.k].you}</td><td>{x.n}</td><td className={Math.abs(x.t) >= 2 ? tone(x.mean) : ""}>{signed(x.mean, 1)} bb a board{Math.abs(x.t) < 2 && <small>could be chance</small>}</td></tr>)}</tbody></table></div></>}
+      <p className="note">Everyone here held your exact cards in your exact seat, so this isn't about good or bad cards. The numbers are big blinds a board. Opponents still act differently, so small samples swing a lot.</p>
+      <div className="scroll"><table className="sits"><thead><tr><th className="l">What happened</th><th>Boards</th><th>You gained</th><th>Balanced</th></tr></thead>
+        <tbody>{sits.map((x) => <tr key={x.k}><td className="l">{SITS[x.k].you}</td><td>{x.n}</td><td className={Math.abs(x.t) >= 2 ? tone(x.t) : ""}>{signed(x.mean, 1)} bb{Math.abs(x.t) < 2 && <small>may be chance</small>}</td><td>{signed(x.usual, 1)} bb</td></tr>)}</tbody></table></div></>}
     {spots.length > 0 && <><h3>Your first decision, against the charts</h3>
       <table className="sits"><tbody>{spots.map(([k, l]) => <tr key={k}><td className="l">{l}</td><td><b>{pct(coach[k][0] / coach[k][1], 0)}</b><small>{coach[k][0]} of {coach[k][1]}</small></td></tr>)}</tbody></table>
       <p className="note">Only hands where the charts are clear are counted. The charts are under “How it works”.</p></>}

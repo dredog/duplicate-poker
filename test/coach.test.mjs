@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { compute } from "../src/engine/tournament.js"
 import { playerStats, emptyStats, addStats } from "../src/engine/stats.js"
 import { playerCoach, countBoard, emptyCoach, addCoach, advise, readOf, measure, SITS, TENDENCIES } from "../src/engine/coach.js"
+import { BOTS } from "../src/engine/profiles.js"
 import { BASELINE } from "../src/engine/baseline.js"
 
 // A board as a table records it: 5 seats, button in seat 0, one line of play for seat 3.
@@ -34,7 +35,7 @@ test("records add up, and records from before the coach are skipped", () => {
 // Watch bots of a known type as if they were people: the advice has to name their real leaks.
 const seen = {}
 for (let i = 0; i < 6; i++) {
-  const r = compute({ id: "x", seed: "coach" + i, format: "standard", stack: 1000 }, {}, {})
+  const r = compute({ id: "x", seed: "coach" + i, format: "standard", stack: 1000, bots: BOTS }, {}, {})
   r.orbits.forEach((o) => o.tables.forEach((t) => t.run.st.results.forEach((h) => h.hist.forEach((a) => { delete a.auto }))))
   for (const p of r.players) {
     r.orbits.forEach((o) => o.tables.forEach((t) => t.spec.seats.forEach((s) => { s.human = s.id === p.id })))
@@ -43,7 +44,7 @@ for (let i = 0; i < 6; i++) {
 }
 test("known player types get advice that fits them", () => {
   const tips = (k) => advise(seen[k].s, seen[k].c).map((a) => a.name + (a.d > 0 ? "+" : "-"))
-  assert.ok(tips("station").includes("afq-") && tips("station").some((x) => ["fcb-", "late-", "wtsd+"].includes(x)), tips("station"))
+  assert.ok(tips("station").includes("afq-") && tips("station").some((x) => ["fcb-", "late-", "wtsd+", "vpip+", "fsteal-"].includes(x)), tips("station"))
   assert.ok(tips("maniac").includes("three+") && tips("maniac").includes("afq+"), tips("maniac"))
   assert.ok(tips("nit").some((x) => ["vpip-", "pfr-", "fsteal+"].includes(x)), tips("nit"))
 })

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react"
 import { legal, potOf, seatName, posOf, STREETS } from "../engine/orbit.js"
-import { TYPES } from "../engine/profiles.js"
+import { typeName } from "../engine/profiles.js"
 import { useTypeName } from "./PlayerTag.jsx"
 import { Card } from "./bits.jsx"
 
 function Seat({ st, s, me, spot, auto, reveal }) {
   const p = st.spec.seats[s], live = st.phase === "play", active = live && st.toAct === s, over = st.phase === "handOver"
-  const human = useTypeName(p.human && s !== me ? p.name : ""), type = p.human ? human : reveal ? TYPES[p.type].name : ""
+  const human = useTypeName(p.human && s !== me ? p.name : ""), type = p.human ? human : reveal ? typeName(p.type) : ""
   const out = st.out[s], folded = st.folded[s] && !out
   const last = [...st.hist].reverse().find((h) => h.s === s && h.st === st.street)
   const show = s === me || (over && st.last.showdown && !st.last.folded[s])

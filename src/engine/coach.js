@@ -2,8 +2,8 @@
 // each board went against the other people and bots who held the same cards in the same seat.
 import { chart, handIndex } from "./bots.js"
 import { seatName } from "./orbit.js"
-import { BASELINE } from "./baseline.js"
-import { statValue } from "./stats.js"
+import { BASELINE, USUAL } from "./baseline.js"
+import { BOTS } from "./profiles.js"
 
 const BB = 10
 // ── What gets counted ──
@@ -26,10 +26,10 @@ const KEEP = { worst: 4, best: 2 }, MIN_SWING = 5
 const keepTop = (list, ex, side) => { list.push(ex); list.sort((a, b) => (side === "worst" ? a.x - b.x : b.x - a.x)); list.length = Math.min(list.length, KEEP[side]) }
 const counted = (h, s) => { const mine = h.hist.filter((x) => x.s === s); return h.start[s] > 0 && mine.length > 0 && !mine.some((x) => x.auto) }
 
-// h: my result for one board. others: results of the same board and seat elsewhere.
-export function countBoard(c, h, s, others, tag = {}) {
+// v: the bot version, which says which charts apply. h: my result for one board. others: results of the same board and seat elsewhere.
+export function countBoard(c, h, s, others, tag = {}, v = BOTS) {
   if (!counted(h, s)) return c
-  countSpots(c, h, s)
+  countSpots(c, h, s, v)
   const them = others.filter((o) => o.start[s] > 0 && o.hist.some((x) => x.s === s))
   if (!them.length) return c
   const mine = h.net[s] / BB, mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, groups = {}
@@ -45,7 +45,7 @@ export function countBoard(c, h, s, others, tag = {}) {
 }
 
 // Decisions that can be judged without the other tables.
-export function countSpots(c, h, s) {
+export function countSpots(c, h, s, v = BOTS) {
   const add = (k, did) => { c[k][1]++; if (did) c[k][0]++ }, n = h.start.length, at = (x) => seatName((x - h.btn + n) % n, n)
   // Bets faced on the turn and river.
   let bet = false, street = 0
@@ -59,7 +59,7 @@ export function countSpots(c, h, s) {
   const before = pre.slice(0, i).filter((x) => x.a !== "f"), me = at(s), my = pre[i]
   if (before.length > 1 || (before.length && (before[0].a !== "r" || before[0].to > 3 * BB)) || (!before.length && me === "BB")) return c
   const eff = Math.min(h.start[s], Math.max(...h.start.filter((_, j) => j !== s && !pre.slice(0, i).some((x) => x.s === j && x.a === "f")))) / BB
-  const ch = before.length ? chart(eff, "vsopen", me, at(before[0].s)) : chart(eff, "open", me); if (!ch) return c
+  const ch = before.length ? chart(v, eff, "vsopen", me, at(before[0].s)) : chart(v, eff, "open", me); if (!ch) return c
   const j = handIndex(h.hole[s]), r = ch.r[j], play = r + ch.c[j], d = before.length ? "d" : "o"
   if (play <= .02) add(d + "Loose", my.a !== "f")
   else if (play >= .95) add(d + "Tight", my.a === "f")
@@ -73,7 +73,7 @@ export function playerCoach(res, id) {
   res.orbits.forEach((o, g) => {
     const k = o.tables.findIndex((t) => t.spec.seats.some((x) => x.id === id && x.human)); if (k < 0) return
     const s = o.tables[k].spec.seats.findIndex((x) => x.id === id), rs = o.tables.map((t) => t.run.st.results)
-    rs[k].forEach((h, b) => countBoard(c, h, s, rs.filter((_, j) => j !== k).map((r) => r[b]), { o: g + 1, b: b + 1 }))
+    rs[k].forEach((h, b) => countBoard(c, h, s, rs.filter((_, j) => j !== k).map((r) => r[b]), { o: g + 1, b: b + 1 }, o.tables[k].spec.bots || 1))
   })
   return c
 }
@@ -136,8 +136,12 @@ export function measure(k, stats, coach) {
 }
 // Balanced itself trips a rule about once in three reports of 250 hands at these limits.
 const Z = 2.1, CLEAR = 3, MIN_BOARDS = 6
-const sitStat = (a) => { const [n, sum, sq] = a, mean = n ? sum / n : 0, sd = n > 1 ? Math.sqrt(Math.max(0, sq / n - mean * mean) * n / (n - 1)) : 0; return { n, mean, t: sd ? mean / (sd / Math.sqrt(n)) : 0 } }
-export const situations = (coach) => Object.keys(SITS).map((k) => ({ k, ...sitStat(coach[k]) })).filter((x) => x.n)
+// t compares the player with what Balanced gains in the same situation.
+const sitStat = (k, a) => {
+  const [n, sum, sq] = a, mean = n ? sum / n : 0, sd = n > 1 ? Math.sqrt(Math.max(0, sq / n - mean * mean) * n / (n - 1)) : 0, usual = USUAL[k]
+  return { k, n, mean, usual, t: sd ? (mean - usual) / (sd / Math.sqrt(n)) : 0 }
+}
+export const situations = (coach) => Object.keys(SITS).map((k) => sitStat(k, coach[k])).filter((x) => x.n)
 
 export const TOP = 3
 // The leaks worth working on, biggest first. Tendencies that say the same thing are given once.
@@ -146,7 +150,7 @@ export function advise(stats, coach) {
   const found = []
   for (const k in TENDENCIES) {
     const m = measure(k, stats, coach), t = TENDENCIES[k]; if (!m || Math.abs(m.d) < t.off || Math.abs(m.z) < Z) continue
-    const words = m.d > 0 ? t.hi : t.lo, sit = words.sit && coach[words.sit][0] >= MIN_BOARDS ? { k: words.sit, ...sitStat(coach[words.sit]) } : null
+    const words = m.d > 0 ? t.hi : t.lo, sit = words.sit && coach[words.sit][0] >= MIN_BOARDS ? sitStat(words.sit, coach[words.sit]) : null
     // Losing boards to the same cards make a leak weigh more, winning them makes it weigh less.
     const cost = sit ? Math.max(.4, Math.min(1.6, 1 - sit.t * .25)) : 1
     found.push({ ...m, ...words, name: k, sitStat: sit, clear: Math.abs(m.z) >= CLEAR && m.n >= 25, score: t.w * Math.min(2.5, Math.abs(m.d) / t.off) * Math.min(1, Math.abs(m.z) / 3) * cost })
@@ -165,4 +169,3 @@ export function readOf(stats, coach) {
   }
   return out
 }
-export { statValue }
