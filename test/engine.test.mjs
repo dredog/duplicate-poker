@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { evaluate, rngFrom, shuffle, newDeck, handName, deal } from "../src/engine/cards.js"
 import { createOrbit, startHand, act, legal } from "../src/engine/orbit.js"
 import { decide, drawOuts, handPct } from "../src/engine/bots.js"
-import { compute, FORMATS, runTable, boardsIn, actKey, openSeats, LATE } from "../src/engine/tournament.js"
+import { compute, cutsIn, wholeField, FORMATS, runTable, boardsIn, actKey, openSeats, LATE } from "../src/engine/tournament.js"
 import { TYPES, STANDIN, BOTS, typeName, drawTypes } from "../src/engine/profiles.js"
 import { CHARTS2, hands } from "../src/engine/charts.tournament.js"
 import { createHash } from "node:crypto"
@@ -128,4 +128,14 @@ test("charts are complete and never add up to more than 100%", () => {
   assert.equal(hands("22+").size, 13); assert.equal(hands("A2s+").size, 12); assert.equal(hands("KTo+").size, 3); assert.equal(hands("A2s-A7s").size, 6); assert.equal(hands("55-66,98s").size, 3)
   for (const k in CHARTS2) { const [r, c] = CHARTS2[k]; assert.equal(r.length, 169, k); assert.equal(c.length, 169, k); for (let i = 0; i < 169; i++) assert.ok(r.charCodeAt(i) + c.charCodeAt(i) - 130 <= 20, k + i) }
   for (const s of ["UTG+1", "LJ", "HJ", "CO", "BTN", "SB"]) for (const d of [10, 20, 40, 100]) assert.ok(CHARTS2[`${d}|open|${s}`])
+})
+test("cuts and the whole field are listed while later stages are played", () => {
+  assert.deepEqual(cutsIn(FORMATS.standard).map((c) => c.at), [10])
+  assert.deepEqual(cutsIn(FORMATS.three).map((c) => c.at), [18, 10])
+  const t = { id: "c", seed: "cuts", format: "three", stack: 1000 }
+  for (const [stop, left] of [[3, 28], [7, 18], [12, 10]]) {
+    const r = compute(t, {}, {}, {}, stop), all = wholeField(r)
+    assert.equal(r.standings.length, left); assert.equal(all.length, 28)
+    assert.deepEqual(all.map((x) => x.place), Array.from({ length: 28 }, (_, i) => i + 1))
+  }
 })

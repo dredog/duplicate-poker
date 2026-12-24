@@ -1,20 +1,26 @@
+import { cutsIn } from "../engine/tournament.js"
 import { typeName } from "../engine/profiles.js"
 import { PersonTag } from "./PlayerTag.jsx"
 import { pct, signed, tone } from "./bits.jsx"
-// One line per player. `keep` draws the cut line under that place.
-export default function Standings({ rows, me, keep, reveal, caption }) {
-  const line = keep > 0 && rows.length > keep
+// The cut lines to draw: every cut already made, and the next one if there is one.
+export const cutLines = (F, stage, done) => cutsIn(F).filter((c) => done || c.stage <= stage).map((c) => {
+  const past = done || c.stage < stage
+  return { at: c.at, text: past ? `${F.stages.length > 2 ? `Stage ${c.stage + 1} cut` : "Cut line"}: top ${c.at} went through` : `Cut line: top ${c.at} go through` }
+})
+// One line per player. `cuts` are drawn under the places they name.
+export default function Standings({ rows, me, cuts = [], reveal, caption }) {
+  const lines = cuts.filter((c) => c.at > 0 && c.at < rows.length), first = Math.min(...lines.map((c) => c.at))
   return <table className="stand">
     {caption && <caption>{caption}</caption>}
     <thead><tr><th>#</th><th className="l">Player</th><th>Score</th><th>vs field</th></tr></thead>
     <tbody>{rows.flatMap((r, i) => [
-      <tr key={r.id} className={(r.id === me ? "me " : "") + (line && i >= keep ? "below" : "")}>
+      <tr key={r.id} className={(r.id === me ? "me " : "") + (i >= first ? "below" : "")}>
         <td>{r.place}</td>
         <td className="l">{r.id === me ? "You" : r.name}{r.human ? <PersonTag name={r.name} /> : reveal ? <em className="tag">{r.typeName || typeName(r.type)}</em> : null}</td>
         <td><b>{r.n ? pct(r.pct) : "–"}</b></td>
         <td className={tone(r.diff)}>{r.n ? signed(r.diff, 1) + " bb" : "–"}</td>
       </tr>,
-      line && i === keep - 1 ? <tr key="cut" className="cut"><td colSpan="4">Cut line: top {keep} go through</td></tr> : null,
+      ...lines.filter((c) => c.at === i + 1).map((c) => <tr key={"cut" + c.at} className="cut"><td colSpan="4">{c.text}</td></tr>),
     ])}</tbody>
   </table>
 }
