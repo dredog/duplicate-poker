@@ -7,7 +7,7 @@ const shape = (f) => f.stages.map((s) => `${s.tables} tables of ${s.seats} for $
 const Formats = ({ val, set }) => <div className="formats" role="radiogroup" aria-label="Length">{Object.entries(FORMATS).map(([k, f]) => <button key={k} role="radio" aria-checked={k === val} className={k === val ? "on" : ""} onClick={() => set(k)}><b>{f.name}</b><span>{f.size} players · {boardsIn(f)} boards</span><small>{shape(f)}</small></button>)}</div>
 const Stacks = ({ val, set }) => <div className="pick"><span>Stack each orbit</span>{[400, 600, 1000].map((v) => <button key={v} className={"chip " + (v === val ? "on" : "")} aria-pressed={v === val} onClick={() => set(v)}>{v / 10} bb</button>)}</div>
 
-export default function Lobby({ name, setName, history, saved, onSolo, onResume, live, store, onOpen, onCreate, onDefs, onStats, onCoach, onAdmin }) {
+export default function Lobby({ name, setName, history, saved, onSolo, onResume, live, store, onOpen, onCreate, onDefs, onStats, onCoach, onPractice, onAdmin }) {
   const [mode, setMode] = useState(""), [fmt, setFmt] = useState("standard"), [stack, setStack] = useState(1000), [show, setShow] = useState(false), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
   const [title, setTitle] = useState(""), [when, setWhen] = useState("5"), [at, setAt] = useState("")
   const now = useNow(5000), r = rating(history), best = history.length ? Math.min(...history.map((h) => h.place)) : null
@@ -38,6 +38,7 @@ export default function Lobby({ name, setName, history, saved, onSolo, onResume,
     {saved && <button className="b orange full" onClick={onResume}>Continue your {FORMATS[saved.format].name.toLowerCase()} tournament</button>}
     <button className="b green full" onClick={need(() => setMode("solo"))}>Play against bots</button>
     {store?.live && !store.readOnly && <button className="b blue full" onClick={need(() => setMode("create"))}>Set up a live tournament</button>}
+    <button className="b blue full" onClick={need(onPractice)}>Practice against your habits</button>
     <button className="b slate full" onClick={need(onCoach)}>Your coach</button>
     <button className="b slate full" onClick={onStats}>Player stats</button>
     <button className="b slate full" onClick={onDefs}>How it works, player types and charts</button>

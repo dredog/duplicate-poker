@@ -33,6 +33,7 @@ Each tournament's counts are saved as played, not worked out again later, becaus
 
 - **Tendencies** are compared with the Balanced bot in this same game, not with cash-game averages, because the ante changes what is normal. A tendency needs at least 10 chances and a gap that is unlikely to be luck.
 - **Same cards** compares each board with the players who held the same cards in the same seat elsewhere, grouped by who folded and when.
+- **Practice against your habits** seats you with five bots that adjust to those tendencies and learn more after every orbit. They stay out of tournaments, where they would make tables unequal. Practice isn't added to stats or ratings.
 - After changing the bots or charts, run `npm run baseline` to measure the Balanced bot again.
 
 ## Running it
@@ -75,5 +76,6 @@ is for friendly games, not for prizes.
 - `src/engine/movements.js` who sits where, made by `scripts/make-movements.mjs`
 - `src/engine/stats.js` what each player stat counts
 - `src/engine/coach.js` what a player's tendencies mean and how boards went against the same cards
+- `src/engine/exploit.js` how practice bots adjust to one player
 - `src/store/` saving: browser only, Firebase, or claude.ai
 - `src/ui/` screens

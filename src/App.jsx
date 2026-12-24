@@ -8,6 +8,7 @@ import Play from "./ui/Play.jsx"
 import Definitions from "./ui/Definitions.jsx"
 import Stats from "./ui/Stats.jsx"
 import Coach from "./ui/Coach.jsx"
+import PracticeSetup from "./ui/Practice.jsx"
 import { PlayerTypes } from "./ui/PlayerTag.jsx"
 import { sendStats } from "./store/stats.js"
 import Admin from "./ui/Admin.jsx"
@@ -23,7 +24,7 @@ function Solo({ game, onExit, onFinish }) {
 
 export default function App() {
   const [name, setNameRaw] = useState(() => box.get("dp.name", "")), [history, setHistory] = useState(() => box.get("dp.history", []))
-  const [store, setStore] = useState(null), [listed, setListed] = useState([]), [view, setView] = useState({ v: "lobby" }), [solo, setSolo] = useState(() => box.get("dp.solo"))
+  const [store, setStore] = useState(null), [listed, setListed] = useState([]), [view, setView] = useState({ v: "lobby" }), [solo, setSolo] = useState(() => box.get("dp.solo")), [drill, setDrill] = useState(() => box.get("dp.practice"))
   const setName = (n) => { setNameRaw(n); box.set("dp.name", n) }
   useEffect(() => { let on = true; sharedStore().then((s) => on && setStore(s)); return () => { on = false } }, [])
   useEffect(() => { sendStats() }, []) // anything left over from last time
@@ -42,6 +43,14 @@ export default function App() {
     localStore.save(t); localStore.claim(t.id, me, { name: name.trim(), pid: "me", from: 0 })
     const game = { t, me }; box.set("dp.solo", game); setSolo(game); go({ v: "solo" })
   }
+  // One practice game is kept beside the ordinary game against bots.
+  const startPractice = (known) => {
+    if (drill) localStore.drop(drill.t.id)
+    const t = { id: newId(), seed: newSeed(), name: "Practice", live: false, bots: BOTS, format: "practice", stack: 1000, known }
+    localStore.save(t); localStore.claim(t.id, 0, { name: name.trim(), pid: "me", from: 0 })
+    const game = { t, me: 0 }; box.set("dp.practice", game); setDrill(game); go({ v: "drill" })
+  }
+  const endPractice = useCallback(() => { box.del("dp.practice"); setDrill((d) => (d && !d.over ? { ...d, over: true } : d)) }, [])
   const finish = useCallback((t, r, me) => {
     const mine = r.standings.find((x) => x.id === me); if (!mine) return
     const h = box.get("dp.history", []); if (h.some((x) => x.id === t.id)) return
@@ -51,12 +60,14 @@ export default function App() {
   }, [])
 
   if (view.v === "defs") return <Definitions onBack={lobby} />
-  if (view.v === "coach") return <Coach name={name} onBack={lobby} onStats={() => go({ v: "stats" })} />
+  if (view.v === "coach") return <Coach name={name} onBack={lobby} onStats={() => go({ v: "stats" })} onPractice={() => go({ v: "practice" })} />
+  if (view.v === "practice") return <PracticeSetup name={name} onBack={lobby} onStart={startPractice} saved={drill && !drill.over} onResume={() => go({ v: "drill" })} />
+  if (view.v === "drill" && drill) return <Solo key={drill.t.id} game={drill} onFinish={endPractice} onExit={lobby} />
   if (view.v === "stats") return <Stats name={name} onBack={lobby} />
   if (view.v === "admin") return <Admin store={store} onBack={lobby} />
   if (view.v === "solo" && solo) return <Solo key={solo.t.id} game={solo} onFinish={finish} onExit={lobby} />
   if (view.v === "live" && store) return <Live key={view.t.id} t={view.t} store={store} pid={myId(store)} name={name} onFinish={finish} onExit={lobby} />
   return <Lobby name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
-    onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })} onCoach={() => go({ v: "coach" })} onAdmin={() => go({ v: "admin" })}
+    onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })} onPractice={() => go({ v: "practice" })} onCoach={() => go({ v: "coach" })} onAdmin={() => go({ v: "admin" })}
     onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), bots: BOTS, ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />
 }

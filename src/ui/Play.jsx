@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createOrbit, startHand, act } from "../engine/orbit.js"
-import { compute, runTable, isBot, botAct, applyLogged, actKey, FORMATS } from "../engine/tournament.js"
+import { compute, runTable, isBot, botAct, applyLogged, actKey, formatOf } from "../engine/tournament.js"
 import { statRecord } from "../engine/stats.js"
 import { playerCoach } from "../engine/coach.js"
 import { saveStats } from "../store/stats.js"
@@ -9,13 +9,14 @@ import Table, { BetControls } from "./Table.jsx"
 import Score from "./Score.jsx"
 import Standings from "./Standings.jsx"
 import { Swings } from "./Coach.jsx"
+import { Plans, PracticeEnd } from "./Practice.jsx"
 import { Page, playDing, playChips, signed, tone, ord, pct, useNow } from "./bits.jsx"
 
 const CLOCK = 30, GRACE = 75, BREAK = 25     // seconds
 const findTable = (orb, me) => orb.tables.findIndex((x) => x.spec.seats.some((s) => s.id === me))
 
 export default function Play({ t, data, store, me, onExit, onFinish }) {
-  const F = FORMATS[t.format], cache = useRef({}), [, bump] = useState(0), redraw = () => bump((n) => n + 1)
+  const F = formatOf(t), practice = t.format === "practice", cache = useRef({}), [, bump] = useState(0), redraw = () => bump((n) => n + 1)
   const res = useMemo(() => compute(t, data.slots, data.logs, cache.current), [t, data])
   const slot = data.slots[me], people = Object.keys(data.slots).length, live = !!t.live
   const clocked = live && people > 1
@@ -93,7 +94,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
 
   // Player stats: saved when my table finishes an orbit, and again when the orbit is scored.
   const mineDone = !!res.current?.tables.some((x) => x.run.done && x.spec.seats.some((s) => s.id === me))
-  useEffect(() => { if (slot) saveStats({ ...statRecord(t, res, me, Date.now()), coach: playerCoach(res, me) }) }, [res.orbits.length, mineDone, res.done]) // eslint-disable-line
+  useEffect(() => { if (slot && !practice) saveStats({ ...statRecord(t, res, me, Date.now()), coach: playerCoach(res, me) }) }, [res.orbits.length, mineDone, res.done]) // eslint-disable-line
 
   const ended = res.done && (g >= res.orbits.length || (k < 0 && !!res.players[me]?.out))
   useEffect(() => { if (res.done && (ended || res.players[me]?.out)) onFinish?.(res) }, [res.done, ended]) // eslint-disable-line
@@ -106,6 +107,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   const awayBar = away && <div className="banner">You were away, so a stand-in bot is playing your seat. <button className="chip on" onClick={() => store.claim(t.id, me, { ...slot, back: res.g + 1 }).catch(() => setErr("Couldn't save that. Try again."))}>I'm back next orbit</button></div>
   const bar = <header className="bar"><button className="link inline" onClick={onExit}>← Leave</button><span>{t.name || F.name}</span></header>
 
+  if (ended && practice) return <PracticeEnd res={res} me={me} t={t} onExit={onExit} />
   if (ended) return <Final res={res} me={me} t={t} F={F} onExit={onExit} />
   const outAt = res.players[me]?.out
   if (outAt && g > 0 && !(orb && k >= 0)) return <Page wide onBack={onExit} back="Leave">
@@ -118,6 +120,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   if (scored) {
     const o = res.orbits[g], lastOne = g === res.orbits.length - 1 && res.done, S = F.stages[o.stage], cutNow = o.orbit === S.orbits - 1 && F.stages[o.stage + 1]
     return <Page wide>{awayBar}<Score orb={o} me={me} t={{ ...t, stack: t.stack || 1000 }} format={F} reveal={reveal} next={next} left={wait} nextLabel={lastOne ? "See the final result" : cutNow ? (res.players[me].out ? "See how it ends" : `Start stage ${o.stage + 2}`) : "Next orbit"} />
+      {practice && !lastOne && <Plans read={(res.orbits[g + 1] || res.current)?.read} title="What the bots are doing about you now" />}
       <button className="link" onClick={onExit}>← Leave and come back later</button></Page>
   }
   if (st.done) return <Page wide onBack={onExit} back="Leave"><h2>Orbit done</h2>{awayBar}<p className="sub">You finished on {st.chips[mySeat]} chips. Scores come up when every table has played these boards.</p><Waiting res={res} me={me} /></Page>

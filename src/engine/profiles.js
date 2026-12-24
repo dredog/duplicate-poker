@@ -23,6 +23,8 @@ export const STANDIN = "standin"
 const HIDDEN = {
   // Plays for a person who is away. Sound but soft: passive, a little too curious, and with regular mistakes.
   standin: T("Stand-in", "Plays for someone who is away.", "", { open: .85, limp: .15, call: 1.3, three: .5, bet: .65, bluff: .4, raise: .5, loose: .05, slip: .15 }),
+  // Practice games only: Balanced, but adjusting to one player's tendencies (see exploit.js).
+  reader: T("Exploiter", "Plays like Balanced until it knows you, then goes after your habits.", "Change the habit.", {}),
   // Removed in version 2, kept so that older tournaments still work.
   fit: T("Fit or Fold", "Sees many flops, then continues only with a pair or a real draw.", "One flop bet wins often. If it stays, it has something.", { call: 1.8, three: .5, bluff: .3, bet: .8, fit: 1 }),
 }
