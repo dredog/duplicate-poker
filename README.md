@@ -8,9 +8,11 @@ your stack is compared with the players who sat in your seat, with your cards, a
 | Format | Players | Stages | Boards |
 | --- | --- | --- | --- |
 | Standard | 18 | 3 tables of 6 for 6 orbits, then 2 tables of 5 for 6 orbits | 66 |
+| No cut | 18 | 3 tables of 6 for 12 orbits. Everyone is compared with everyone else once or twice, and plays each seat twice | 72 |
 | Long | 18 | 3 tables of 6 for 8 orbits, then 2 tables of 5 for 8 orbits | 88 |
 | Three-stage | 28 | 4 tables of 7 for 5 orbits, 3 tables of 6 for 5 orbits, 2 tables of 5 for 6 orbits | 95 |
 
+- Changing the format of a listed tournament? Give its line in `src/schedule.js` a new `rev`, so moves from pages opened earlier are kept apart.
 - Every table in a stage has the same number of players. The size changes only between stages.
 - Stacks reset every orbit and carry from board to board inside it. Blinds are 5 and 10, plus a 10 big blind ante.
 - **Matchpoints (MP)** are what an orbit earns: 1 for each player in your seat you beat, ½ for each tie. Every orbit result is shown in MP.

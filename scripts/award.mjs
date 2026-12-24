@@ -32,7 +32,7 @@ const logs = Object.fromEntries(Object.entries(raw).map(([k, d]) => [k, d.acts |
 if (Date.now() < t.startAt || !Object.keys(slots).length) stop("This tournament hasn't been played.")
 const res = compute(t, slots, logs)
 if (!res.done) stop("This tournament isn't finished.")
-const kept = savedResult(logs), order = (rows) => rows.map((r) => r.id).join()
+const kept = savedResult(logs, t), order = (rows) => rows.map((r) => r.id).join()
 if (kept && order(kept.rows) !== order(res.standings)) stop("The saved result and the saved actions disagree, so nothing was recorded. Either one was tampered with, or the bots or scoring changed since it was played.")
 if (!kept) console.log("Note: no result was saved when it ended, so there was nothing to compare with.")
 

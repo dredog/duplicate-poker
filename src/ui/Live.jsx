@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { compute, wholeField, openSeats, botField, FORMATS, LATE, BOTS, boardsIn } from "../engine/tournament.js"
 import { seatOf } from "../store/index.js"
+import { useFreshPage } from "../store/fresh.js"
 import { eventAwards, scale } from "../engine/masterpoints.js"
 import Play from "./Play.jsx"
 import { PlayerTypes, useTypeName } from "./PlayerTag.jsx"
@@ -26,6 +27,7 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
   const signed = people.map((p) => p.name).join("\n")
   useEffect(() => setNames(signed ? signed.split("\n") : []), [signed, setNames])
   const begun = now >= t.startAt && people.length > 0
+  useFreshPage(store.kind === "firebase" && !begun)
   const res = useMemo(() => (data && begun ? compute(t, data.slots, data.logs, cache.current) : null), [t, data, begun])
   const any = !!data && Object.values(data.logs).some((l) => Object.keys(l).length), g = res ? res.g : 0
   const canLate = !res || (!res.done && (!any || g < LATE.lastOrbit)), full = people.length >= F.size
@@ -46,7 +48,7 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
   if (res && (watching || !canLate || full)) return <Page wide onBack={onExit}><h2>{t.name}</h2><p className="sub">{res.done ? "This tournament is over." : `Orbit ${g + 1} is being played. ${full ? "Every seat is taken." : "Entry has closed."}`}</p><Standings rows={wholeField(res)} awards={eventAwards(t, slots, res).rows} reveal={res.done} cuts={cutLines(F, res.stage, res.done)} /></Page>
   return <Page wide onBack={onExit}><div className="over">Live tournament</div><h2>{t.name}</h2>
     <div className="when">{begun ? <b>Under way, orbit {g + 1}</b> : now < t.startAt ? <><Countdown to={t.startAt} /><span>until {clockTime(t.startAt)}</span></> : <b>Starts when the first player sits down</b>}</div>
-    <p className="sub">{shape(F)}. {boardsIn(F)} boards in all.</p>
+    <p className="sub">{shape(F)}. {boardsIn(F)} boards in all.{F.stages.length === 1 && " There is no cut, so everyone plays to the end."}</p>
     {t.official && store.auth && <Prizes t={t} size={F.size} people={people} seat={slots[mine]} who={who} onAccount={onAccount} />}
     {mine != null ? <div className="where in"><b>You're in.</b> Keep this page open, or come back before the start. Play begins by itself.</div>
       : store.readOnly ? <p className="note">You can watch here. To play, ask the owner to invite you as an Editor.</p>

@@ -125,7 +125,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   const S = F.stages[orb.stage], net = st.chips[mySeat] + (st.phase === "play" ? st.total[mySeat] : 0) - st.spec.stack, prev = g > 0 ? res.orbits[g - 1]?.standings.find((r) => r.id === me) : null
   const over = st.phase === "handOver", h = st.last
   return <div className="play">{bar}
-    <div className="info"><span>Stage {orb.stage + 1} · Orbit {orb.orbit + 1}/{S.orbits} · Board {st.hand + 1}/{S.seats}</span><span>Table {k + 1}</span>
+    <div className="info"><span>{F.stages.length > 1 && `Stage ${orb.stage + 1} · `}Orbit {orb.orbit + 1}/{S.orbits} · Board {st.hand + 1}/{S.seats}</span><span>Table {k + 1}</span>
       <span>This orbit <b className={tone(net)}>{signed(net)}</b></span>{prev && <span>{ord(prev.place)} · {pct(prev.pct)}</span>}</div>
     {awayBar}{err && <div className="banner bad" role="alert">{err}</div>}
     <Table st={st} me={mySeat} auto={R.auto} reveal={reveal} />
@@ -156,9 +156,9 @@ function Final({ res, slots, me, t, F, onExit }) {
     {my && <div className="big"><b>{pct(my.pct)}</b><span>overall score: your share of the possible matchpoints (MP), averaged over {my.n} orbits. 50% is an average score.</span><p className={"imp-line " + tone(my.imps)}>{impText(my.imps)}, {ord(my.impPlace)} by IMPs</p></div>}
     {my && <h3>Your MP in each orbit</h3>}
     {my && <div className="strip">{res.players[me].pct.map((p, i) => <span key={i} title={`Orbit ${i + 1}: ${mpNum({ pct: p, of: most[i] })} of ${most[i]} MP`}><i style={{ height: 6 + p * 44 }} className={p > .5 ? "up" : p < .5 ? "dn" : ""} /><small>{mpNum({ pct: p, of: most[i] })}</small></span>)}</div>}
-    {my && <p className="note">The most possible is {F.stages.slice(0, res.orbits[my.n - 1].stage + 1).map((s, i) => `${s.tables - 1} in each orbit of stage ${i + 1}`).join(" and ")}.</p>}
+    {my && <p className="note">The most possible is {F.stages.length > 1 ? F.stages.slice(0, res.orbits[my.n - 1].stage + 1).map((s, i) => `${s.tables - 1} in each orbit of stage ${i + 1}`).join(" and ") : `${F.stages[0].tables - 1} in each orbit`}.</p>}
     {won && <div className="where in">You earned <b>{won.mp.toFixed(2)} masterpoints</b>.{AWARDS.some((e) => e.id === t.id) ? "" : " They join your total once the result has been checked."}</div>}
     {t.official && my && !slots[me]?.uid && <p className="note">Masterpoints go to players with an account. Sign in before you take a seat next time to earn them.</p>}
-    <Standings rows={res.standings} me={me} awards={awards} reveal cuts={cutLines(F, 0, true)} caption="Players below a cut line keep the place they had when they missed it." />
+    <Standings rows={res.standings} me={me} awards={awards} reveal cuts={cutLines(F, 0, true)} caption={F.stages.length > 1 ? "Players below a cut line keep the place they had when they missed it." : undefined} />
   </Page>
 }
