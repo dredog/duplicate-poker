@@ -6,6 +6,7 @@ import { createOrbit, startHand, act } from "./orbit.js"
 import { drawTypes, BOT_NAMES, BOTS } from "./profiles.js"
 import { countHand, emptyStats, userKey } from "./stats.js"
 import { countBoard, emptyCoach } from "./coach.js"
+import { impPlaces } from "./imps.js"
 import { scoreSeat, SB, BB, ANTE } from "./tournament.js"
 
 export const GAME = "game", GAME_SEATS = 6, MIN_DEALS = 6, MAX_DEALS = 120
@@ -52,7 +53,7 @@ export function scoreGame(t, slots, logs, cache = {}) {
       runs.push(cache[ck].st); if (!cache[ck].st.done) break
     }
     const ended = runs.filter((st) => st.done).length
-    return { key, name: s.name, pid: s.pid, at: s.at || 0, runs, ended, played: runs.reduce((a, st) => a + (st.done ? st.spec.hands : st.results.length), 0), done: ended === N, scores: Array(N).fill(null), pct: null, diff: 0 }
+    return { key, name: s.name, pid: s.pid, at: s.at || 0, runs, ended, played: runs.reduce((a, st) => a + (st.done ? st.spec.hands : st.results.length), 0), done: ended === N, scores: Array(N).fill(null), pct: null, diff: 0, imps: 0 }
   })
   for (let o = 0; o < N; o++) {
     const who = players.filter((p) => p.ended > o); if (who.length < 2) continue
@@ -61,11 +62,12 @@ export function scoreGame(t, slots, logs, cache = {}) {
   // An orbit counts in proportion to its deals, so a short last orbit counts for less.
   for (const p of players) {
     let sum = 0, w = 0
-    p.scores.forEach((s, o) => { if (s) { const d = dealsInOrbit(t, o); sum += s.pct * d; w += d; p.diff += s.diff } })
+    p.scores.forEach((s, o) => { if (s) { const d = dealsInOrbit(t, o); sum += s.pct * d; w += d; p.diff += s.diff; p.imps += s.imps } })
     if (w) p.pct = sum / w
   }
   const finished = players.filter((p) => p.done).sort((a, b) => Math.round(((b.pct ?? 0) - (a.pct ?? 0)) * 1e9) || b.diff - a.diff || a.at - b.at)
-  finished.forEach((p, i) => { p.place = i + 1 })
+  const byImps = impPlaces(finished.map((p) => p.imps))
+  finished.forEach((p, i) => { p.place = i + 1; p.impPlace = byImps[i] })
   const playing = players.filter((p) => !p.done).sort((a, b) => b.played - a.played || a.at - b.at)
   return { orbits: N, players: [...finished, ...playing], finished: finished.length }
 }

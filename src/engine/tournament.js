@@ -8,6 +8,7 @@ import { drawTypes, BOT_NAMES, BOTS, STANDIN } from "./profiles.js"
 import { against, mergeRead, PRACTICE, practiceField, practicePlan } from "./exploit.js"
 import { emptyStats, countHand } from "./stats.js"
 import { emptyCoach, countSpots, readOf } from "./coach.js"
+import { crossImps, impPlaces, MISSED_IMPS } from "./imps.js"
 export { BOTS }
 
 export const SB = 5, BB = 10, ANTE = 10
@@ -74,7 +75,7 @@ export function scoreSeat(chips) { // one seat, one entry per table
   return chips.map((c, i) => {
     const others = chips.filter((_, j) => j !== i)
     const beat = others.filter((o) => c > o).length, tied = others.filter((o) => c === o).length
-    return { beat, tied, of: others.length, pct: (beat + tied / 2) / others.length, diff: (c - others.reduce((a, b) => a + b, 0) / others.length) / BB }
+    return { beat, tied, of: others.length, pct: (beat + tied / 2) / others.length, diff: (c - others.reduce((a, b) => a + b, 0) / others.length) / BB, imps: crossImps(c, others, BB) }
   })
 }
 
@@ -84,7 +85,7 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
   const F = formatOf(t), bots = cache.bots || (cache.bots = botField(t))
   const players = bots.map((b, id) => {
     const h = slots[id]
-    return { id, name: h ? h.name : b.name, human: !!h, pid: h ? h.pid : null, from: h ? h.from || 0 : null, type: b.type, bot: b, pct: [], diff: 0, out: null }
+    return { id, name: h ? h.name : b.name, human: !!h, pid: h ? h.pid : null, from: h ? h.from || 0 : null, type: b.type, bot: b, pct: [], diff: 0, imps: 0, out: null }
   })
   const orbits = []; let field = players.map((p) => p.id).filter((id) => !F.fixed || id % 6 === 0), g = 0, auto = {}, autoAt = {}
   // In practice, what the opponents know grows after every orbit with what the player just did.
@@ -117,8 +118,8 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
         row.forEach((id, k) => {
           const p = players[id], missed = p.human && p.from > g
           const x = { ...sc[k], seat: s, table: k, chips: chips[k], missed }
-          if (missed) { x.pct = LATE.missedPct; x.diff = 0 }
-          cur.score[id] = x; p.pct.push(x.pct); p.diff += x.diff
+          if (missed) { x.pct = LATE.missedPct; x.diff = 0; x.imps = MISSED_IMPS }
+          cur.score[id] = x; p.pct.push(x.pct); p.diff += x.diff; p.imps += x.imps
         })
       })
       if (now) {
@@ -132,18 +133,21 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
       orbits.push(cur)
     }
     const order = rank(players, field), keep = sI + 1 < F.stages.length ? F.stages[sI + 1].tables * F.stages[sI + 1].seats : 0
-    order.forEach((r, i) => { if (i >= keep) players[r.id].out = { stage: sI, place: i + 1 } })
+    // IMP places compare only players who stopped at the same stage, because they played the same number of orbits.
+    const gone = order.slice(keep), byImps = impPlaces(gone.map((r) => r.imps))
+    gone.forEach((r, i) => { players[r.id].out = { stage: sI, place: keep + i + 1, impPlace: keep + byImps[i] } })
     field = order.slice(0, keep).map((r) => r.id)
   }
   const final = players.filter((p) => p.out).sort((a, b) => a.out.place - b.out.place).map((p) => row(p, p.out.place))
   return { done: true, players, orbits, g, standings: final, stage: F.stages.length - 1, auto, read: now && readOf(...mergeRead(t.known, ...now)), session: now }
 }
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0)
-const row = (p, place) => ({ id: p.id, name: p.name, human: p.human, pid: p.pid, type: p.type, pct: avg(p.pct), diff: p.diff, n: p.pct.length, last: p.pct[p.pct.length - 1], place, out: p.out })
+const row = (p, place) => ({ id: p.id, name: p.name, human: p.human, pid: p.pid, type: p.type, pct: avg(p.pct), diff: p.diff, imps: p.imps, impPlace: p.out ? p.out.impPlace : 0, n: p.pct.length, last: p.pct[p.pct.length - 1], place, out: p.out })
 // The whole field, also while a later stage is played: those still in, then everyone who missed a cut.
 export const wholeField = (r) => (r.done ? r.standings : [...r.standings, ...r.players.filter((p) => p.out).sort((a, b) => a.out.place - b.out.place).map((p) => row(p, p.out.place))])
-// Highest average matchpoint score first. Ties go to the better total against the field in big blinds.
+// Highest average matchpoint score first. Ties go to the better total against the field in big blinds. IMPs get their own places.
 export function rank(players, field) {
   const rs = field.map((id) => row(players[id], 0)).sort((a, b) => Math.round((b.pct - a.pct) * 1e9) || b.diff - a.diff || a.id - b.id)
-  rs.forEach((r, i) => { r.place = i + 1 }); return rs
+  const byImps = impPlaces(rs.map((r) => r.imps))
+  rs.forEach((r, i) => { r.place = i + 1; r.impPlace = byImps[i] }); return rs
 }

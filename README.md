@@ -14,8 +14,9 @@ your stack is compared with the players who sat in your seat, with your cards, a
 - Every table in a stage has the same number of players. The size changes only between stages.
 - Stacks reset every orbit and carry from board to board inside it. Blinds are 5 and 10, plus a 10 big blind ante.
 - **Score** is the average of your matchpoint percentages over all orbits, earlier stages included. Ties go to "vs field", your big blinds won against the average of the others in your seat.
+- **IMPs** are a second score, shown beside matchpoints with the place they would give. They never decide places, cuts or masterpoints. Each comparison in your seat becomes 0 to 16 International Match Points (2 bb is 1, 100 bb is 13, 150 bb is 16), the average is your orbit score, and orbits add up. The scale is in `src/engine/imps.js`.
 - Bots fill every seat nobody takes.
-- **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores 40% for each orbit missed. Both numbers are in `LATE` in `src/engine/tournament.js`.
+- **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores 40% and −1 IMP for each orbit missed. The numbers are `LATE` in `src/engine/tournament.js` and `MISSED_IMPS` in `src/engine/imps.js`.
 - **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit a weaker stand-in bot takes over until you come back.
 
 ## Stand-alone games
@@ -101,6 +102,7 @@ is for friendly games, not for prizes.
 - `src/engine/charts.data.js` the Luckless Poker charts, and `src/engine/charts.tournament.js` the changes made to them from published tournament charts
 - **Changing the bots:** each tournament stores the bot version it was set up with (`bots`). Give any change to types, charts or bot decisions a new version in `profiles.js` and keep the old behaviour for the old number, or unfinished tournaments change while people are playing them. New tournaments must be created with `bots: BOTS`.
 - `src/engine/tournament.js` formats, scoring, cuts, late entry
+- `src/engine/imps.js` the IMP scale
 - `src/engine/games.js` stand-alone games: same bots for everyone, replay and scoring
 - `src/engine/movements.js` who sits where, made by `scripts/make-movements.mjs`
 - `src/engine/stats.js` what each player stat counts

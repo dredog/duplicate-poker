@@ -12,7 +12,7 @@ import Score from "./Score.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
 import { Swings } from "./Coach.jsx"
 import { Plans, PracticeEnd } from "./Practice.jsx"
-import { Page, playDing, playChips, signed, tone, ord, pct, useNow } from "./bits.jsx"
+import { Page, playDing, playChips, signed, tone, ord, pct, impText, useNow } from "./bits.jsx"
 
 const CLOCK = 30, GRACE = 75, BREAK = 25     // seconds
 const findTable = (orb, me) => orb.tables.findIndex((x) => x.spec.seats.some((s) => s.id === me))
@@ -158,7 +158,7 @@ function Final({ res, slots, me, t, F, onExit }) {
   return <Page wide onBack={onExit} back="Back to the lobby">
     <div className="over">{t.name || F.name} · Final result</div>
     <h2>{my ? (my.place === 1 ? "You won the tournament" : `You finished ${ord(my.place)} of ${F.size}`) : `${res.standings[0].name} won`}</h2>
-    {my && <div className="big"><b>{pct(my.pct)}</b><span>average matchpoints over {my.n} orbits. 50% is an average score for the field.</span></div>}
+    {my && <div className="big"><b>{pct(my.pct)}</b><span>average matchpoints over {my.n} orbits. 50% is an average score for the field.</span><p className={"imp-line " + tone(my.imps)}>{impText(my.imps)}, {ord(my.impPlace)} by IMPs</p></div>}
     {my && <div className="strip" aria-label="Your score in each orbit">{res.players[me].pct.map((p, i) => <span key={i} title={`Orbit ${i + 1}: ${pct(p)}`}><i style={{ height: 6 + p * 44 }} className={p > .5 ? "up" : p < .5 ? "dn" : ""} /><small>{pct(p, 0)}</small></span>)}</div>}
     {won && <div className="where in">You earned <b>{won.mp.toFixed(2)} masterpoints</b>.{AWARDS.some((e) => e.id === t.id) ? "" : " They join your total once the result has been checked."}</div>}
     {t.official && my && !slots[me]?.uid && <p className="note">Masterpoints go to players with an account. Sign in before you take a seat next time to earn them.</p>}
