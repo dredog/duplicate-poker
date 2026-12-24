@@ -92,4 +92,10 @@ form{display:flex;flex-direction:column;gap:14px}
 .stats{display:grid;gap:0}.stats>div{display:grid;grid-template-columns:1fr auto;gap:0 14px;padding:9px 4px;border-bottom:1px solid var(--line)}
 .stats dt{font-weight:700}.stats dd{grid-row:1/3;grid-column:2;text-align:right;font-variant-numeric:tabular-nums}.stats dd b{display:block;font-size:22px;line-height:1.15;color:var(--gold)}.stats dd small{font-size:13px;color:var(--dim)}.stats p{font-size:14px;color:var(--dim)}
 .stats .few dd b{color:var(--dim)}
+/* stand-alone games */
+.games{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:10px}
+.event.made{background:rgba(52,152,219,.12);border-color:rgba(52,152,219,.5)}.event.made .count{color:#7cc0ee}
+.event.solo{background:rgba(155,89,182,.13);border-color:rgba(155,89,182,.5);padding:10px 14px}
+.num{width:92px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center;font-size:16px}
+.code{flex-direction:row}.code input{flex:1 1 150px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:16px}.code .b{flex:0 0 90px}
 .me{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:10px;padding:4px 14px}.me b{color:var(--gold)}

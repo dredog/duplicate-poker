@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { SCHEDULED } from "./schedule.js"
 import { sharedStore, localStore, box, whoAmI } from "./store/index.js"
+import { isGame, isCode, makeGame, newCode } from "./engine/games.js"
 import { openSeats, FORMATS, BOTS } from "./engine/tournament.js"
 import Lobby from "./ui/Lobby.jsx"
 import Live from "./ui/Live.jsx"
 import Play from "./ui/Play.jsx"
+import Game from "./ui/Game.jsx"
+import { CreateGame } from "./ui/Games.jsx"
 import Definitions from "./ui/Definitions.jsx"
 import Admin from "./ui/Admin.jsx"
 import Account from "./ui/Account.jsx"
 import Stats from "./ui/Stats.jsx"
 import { PlayerTypes } from "./ui/PlayerTag.jsx"
 import { sendStats } from "./store/stats.js"
+import { Page } from "./ui/bits.jsx"
 
 const newId = () => "t" + Math.random().toString(36).slice(2, 9)
 const newSeed = () => Math.random().toString(36).slice(2) + Date.now().toString(36)
@@ -30,13 +34,35 @@ export default function App() {
   useEffect(() => store?.auth?.watch(setAcct), [store])
   useEffect(() => { sendStats() }, [acct?.name]) // anything left over from last time, or refused until its owner signed in
   useEffect(() => (store ? store.list(setListed, () => {}) : undefined), [store])
-  const live = [...SCHEDULED, ...listed.filter((t) => !SCHEDULED.some((s) => s.id === t.id) && FORMATS[t.format])].map((t) => ({ ...t, live: true }))
+  const live = [...SCHEDULED.map((t) => ({ ...t, official: true })), ...listed.filter((t) => !SCHEDULED.some((s) => s.id === t.id) && FORMATS[t.format])].map((t) => ({ ...t, live: true }))
 
   // A link ending in #<tournament id> opens that tournament.
   const go = (v) => { setView(v); try { if (v.t) location.hash = v.t.id; else if (location.hash) location.hash = "lobby" } catch { /* framed */ } scrollTo(0, 0) }
   const hash = location.hash.slice(1), linked = view.v === "lobby" && !view.seen && hash && live.find((t) => t.id === hash)
   useEffect(() => { if (linked && store && name.trim()) setView({ v: "live", t: linked }) }, [!!linked, !!store]) // eslint-disable-line
   const lobby = () => go({ v: "lobby", seen: true }), account = () => go({ v: "account" })
+
+  // Stand-alone games. This browser remembers the ones it has joined, so invite-only games stay on its list.
+  const [myGames, setMyGames] = useState(() => box.get("dp.games", {})), [notice, setNotice] = useState("")
+  const mineToo = Object.values(myGames).map((x) => x.t).filter((t) => isGame(t) && !listed.some((l) => l.id === t.id))
+  const games = [...listed.filter((t) => isGame(t) && (t.public || myGames[t.id])), ...mineToo]
+  const keepGame = useCallback((t, played) => setMyGames((m) => {
+    const next = Object.fromEntries(Object.entries({ ...m, [t.id]: { t, played } }).sort((a, b) => b[1].t.startAt - a[1].t.startAt).slice(0, 40)); box.set("dp.games", next); return next
+  }), [])
+  const here = useRef(""); here.current = view.v === "game" ? view.t.id : ""
+  const openGame = (t) => { here.current = t.id; setNotice(""); go({ v: "game", t }) }
+  const [opening, setOpening] = useState(() => isCode(location.hash.slice(1)))
+  const openCode = async (code) => {
+    let t = null
+    try { t = isCode(code) ? await store.get(code) : null } catch { setOpening(false); return setNotice("Couldn't look up that game. Check your connection and try again.") }
+    setOpening(false)
+    if (isGame(t)) openGame(t); else setNotice(`There's no game with the code ${code}.`)
+  }
+  useEffect(() => {
+    if (!store) return
+    const open = () => { const c = location.hash.slice(1); if (isCode(c) && here.current !== c) { setOpening(true); openCode(c) } }
+    open(); addEventListener("hashchange", open); return () => removeEventListener("hashchange", open)
+  }, [store]) // eslint-disable-line
 
   const startSolo = (opt) => {
     if (solo) localStore.drop(solo.t.id)
@@ -58,7 +84,10 @@ export default function App() {
   if (view.v === "account" && store?.auth) return <Account auth={store.auth} acct={acct} guest={guest} onBack={lobby} />
   if (view.v === "solo" && solo) return <Solo key={solo.t.id} game={solo} onFinish={finish} onExit={lobby} />
   if (view.v === "live" && store) return <Live key={view.t.id} t={view.t} store={store} who={who} onFinish={finish} onExit={lobby} onAccount={account} />
-  return <Lobby name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
+  if (view.v === "game" && store) return <Game key={view.t.id} t={view.t} store={store} who={who} setName={setName} onProgress={keepGame} onExit={lobby} onAccount={account} />
+  if (view.v === "newgame") return <CreateGame name={name} onBack={lobby} onCreate={async (o) => { const t = makeGame({ id: newCode(), seed: newSeed(), by: name.trim(), startAt: Date.now(), ...o }); await store.create(t); openGame(t) }} />
+  if (opening) return <Page onBack={() => setOpening(false)}><p className="sub">Opening the game…</p></Page>
+  return <Lobby games={games} myGames={myGames} onGame={openGame} onNewGame={() => go({ v: "newgame" })} onCode={openCode} notice={notice} name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
     acct={acct} onAccount={store?.auth && account}
     onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })} onAdmin={() => go({ v: "admin" })}
     onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), bots: BOTS, ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />
