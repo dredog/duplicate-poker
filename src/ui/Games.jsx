@@ -23,7 +23,7 @@ export function GameList({ games, mine, store, onOpen, onCreate, onCode }) {
   }, [ids, store])
   return <section className="games"><h3>Stand-alone games</h3>
     <p className="note">You against five bots, whenever you like. Everyone in a game gets the same cards and the same bots.</p>
-    {shown.map(({ t, played }) => <button key={t.id} className="event small" onClick={() => onOpen(t)}>
+    {shown.map(({ t, played }) => <button key={t.id} className="event solo" onClick={() => onOpen(t)}>
       <span><b>{t.name}</b><small>{t.deals} deals · {t.stack / 10} bb{counts[t.id] != null ? ` · ${many(counts[t.id], "player")}` : ""}{t.public ? "" : " · invite only"}</small></span>
       <span className="go"><b>{played == null ? "Play" : played >= t.deals ? "Results" : "Continue"}</b>{played != null && played < t.deals && <small>{played} of {t.deals} played</small>}</span></button>)}
     {!open.length && <p className="note">No public games right now.</p>}

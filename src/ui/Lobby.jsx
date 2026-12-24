@@ -29,21 +29,25 @@ export default function Lobby({ name, setName, history, saved, onSolo, onResume,
     {when === "at" && <label className="field">Date and time<input id="startat" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>}
     <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show each bot's player type during play</label>
     <button className="b green full" disabled={busy} onClick={create}>{busy ? "Creating…" : "Create tournament"}</button>{msg && <p className="bad" role="alert">{msg}</p>}</Page>
+  // Official tournaments go at the top; practices and ones players set up go at the bottom in another color.
+  const others = store ? upcoming.filter((t) => !t.official) : []
+  const event = (t) => <button key={t.id} className={"event" + (t.official ? "" : " made")} onClick={need(() => onOpen(t))}><span><b>{t.name}</b><small>{clockTime(t.startAt)} · {FORMATS[t.format].size} seats · {boardsIn(FORMATS[t.format])} boards</small></span><span className="go">{t.startAt > now ? <><Countdown to={t.startAt} /><small>open the lobby</small></> : <><b>Started</b><small>open</small></>}</span></button>
   return <Page>
     <h1>Duplicate Poker</h1><p className="tag-line">Same cards. Different decisions. Who plays them better?</p>
     <label className="field">Your name<input id="name" value={name} maxLength={18} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
     {r != null && <div className="rate"><div><b style={{ color: tier(r).color }}>{r}</b><small>{tier(r).name} rating</small></div><div><b>{history.length}</b><small>{history.length === 1 ? "tournament" : "tournaments"}</small></div><div><b>{ord(best)}</b><small>best finish</small></div></div>}
     {msg && <p className="bad" role="alert">{msg}</p>}
-    {store && upcoming.map((t) => <button key={t.id} className="event" onClick={need(() => onOpen(t))}><span><b>{t.name}</b><small>{clockTime(t.startAt)} · {FORMATS[t.format].size} seats · {boardsIn(FORMATS[t.format])} boards</small></span><span className="go">{t.startAt > now ? <><Countdown to={t.startAt} /><small>open the lobby</small></> : <><b>Started</b><small>open</small></>}</span></button>)}
+    {store && upcoming.filter((t) => t.official).map(event)}
     {!store && <p className="sub">Looking for live tournaments…</p>}
     {notice && <p className="bad" role="alert">{notice}</p>}
-    {store && <GameList games={games} mine={myGames} store={store} onOpen={onGame} onCreate={need(onNewGame)} onCode={onCode} />}
     {saved && <button className="b orange full" onClick={onResume}>Continue your {FORMATS[saved.format].name.toLowerCase()} tournament</button>}
     <button className="b green full" onClick={need(() => setMode("solo"))}>Play against bots</button>
     {store?.live && !store.readOnly && <button className="b blue full" onClick={need(() => setMode("create"))}>Set up a live tournament</button>}
     <button className="b slate full" onClick={onDefs}>How it works, player types and charts</button>
     {store && !store.live && <p className="note">Live tournaments need the shared server, which isn't set up on this copy. Anything you open here is saved in this browser only.</p>}
     {store?.readOnly && <p className="note">You can watch live tournaments here. To play in one, ask the owner to invite you as an Editor.</p>}
+    {others.length > 0 && <section className="games"><h3>Practice and player-created tournaments</h3>{others.map(event)}</section>}
+    {store && <GameList games={games} mine={myGames} store={store} onOpen={onGame} onCreate={need(onNewGame)} onCode={onCode} />}
     {history.length > 0 && <details><summary>Your past tournaments</summary><ul className="same">{history.slice(0, 20).map((h, i) => <li key={i}><span>{h.name}<small>{new Date(h.date).toLocaleDateString()}</small></span><span>{ord(h.place)} of {h.of}</span><span>{pct(h.pct)}</span></li>)}</ul></details>}
     <button className="link" onClick={onAdmin}>Admin</button>
   </Page>

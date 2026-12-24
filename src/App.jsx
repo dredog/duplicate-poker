@@ -27,7 +27,7 @@ export default function App() {
   const setName = (n) => { setNameRaw(n); box.set("dp.name", n) }
   useEffect(() => { let on = true; sharedStore().then((s) => on && setStore(s)); return () => { on = false } }, [])
   useEffect(() => (store ? store.list(setListed, () => {}) : undefined), [store])
-  const live = [...SCHEDULED, ...listed.filter((t) => !SCHEDULED.some((s) => s.id === t.id) && FORMATS[t.format])].map((t) => ({ ...t, live: true }))
+  const live = [...SCHEDULED.map((t) => ({ ...t, official: true })), ...listed.filter((t) => !SCHEDULED.some((s) => s.id === t.id) && FORMATS[t.format])].map((t) => ({ ...t, live: true }))
 
   // A link ending in #<tournament id> opens that tournament.
   const go = (v) => { setView(v); try { if (v.t) location.hash = v.t.id; else if (location.hash) location.hash = "lobby" } catch { /* framed */ } scrollTo(0, 0) }

@@ -20,7 +20,7 @@ your stack is compared with the players who sat in your seat, with your cards, a
 
 ## Stand-alone games
 
-Anyone can create a game with 6 to 120 deals, invite-only or public. Public games are listed on the front page under the tournaments.
+Anyone can create a game with 6 to 120 deals, invite-only or public. Public games are listed at the bottom of the front page, under the official and player-created tournaments.
 An invite-only game opens from its link or its six-character code; it is unlisted, not protected.
 
 - Each player sits alone with the same five bots, in the same seat with the same cards, and plays at any time. There is no clock.

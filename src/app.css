@@ -89,6 +89,7 @@ caption{text-align:left;color:var(--dim);font-size:14px;padding-bottom:4px}
 form{display:flex;flex-direction:column;gap:14px}
 /* stand-alone games */
 .games{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:10px}
-.event.small{background:rgba(255,255,255,.04);border-color:var(--line);padding:10px 14px}
+.event.made{background:rgba(52,152,219,.12);border-color:rgba(52,152,219,.5)}.event.made .count{color:#7cc0ee}
+.event.solo{background:rgba(155,89,182,.13);border-color:rgba(155,89,182,.5);padding:10px 14px}
 .num{width:92px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center;font-size:16px}
 .code{flex-direction:row}.code input{flex:1 1 150px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:16px}.code .b{flex:0 0 90px}
