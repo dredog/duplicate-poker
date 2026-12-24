@@ -1,4 +1,5 @@
 // Shared storage when the game runs as a page on claude.ai.
+import { mergeLog } from "../engine/games.js"
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 export async function claudeStore() {
   if (!globalThis.claude?.use) return null
@@ -32,6 +33,8 @@ export async function claudeStore() {
     kind: "claude", live: true, uid, readOnly: canWrite === false,
     create: (t) => queue(async () => { await db.doc(T(t.id)).set(t); return t }),
     list: (cb, err) => db.collection("tourneys").onSnapshot((s) => cb(s.docs.map((d) => d.data()).filter((d) => d && d.startAt)), err),
+    get: async (id) => { const s = await db.doc(T(id)).get(); return s.exists ? s.data() : null },
+    count: (id) => new Promise((done, fail) => { let off = null, n = null; off = db.collection(T(id) + "/slots").onSnapshot((s) => { n = s.docs.length; done(n); off?.() }, fail); if (n != null) off() }),
     watch(id, cb, err) {
       const d = { slots: {}, logs: {} }, got = {}, emit = () => { if (got.s && got.l) cb({ ...d }) }
       const a = db.collection(T(id) + "/slots").onSnapshot((s) => { d.slots = {}; s.docs.forEach((x) => { const v = x.data(); if (v && v.pid) d.slots[x.id] = v }); got.s = 1; emit() }, err)
@@ -41,6 +44,11 @@ export async function claudeStore() {
     claim: (id, i, data) => queue(() => locked(`${T(id)}/slots/${i}`, (o) => (o.pid && o.pid !== data.pid ? null : data))),
     leave: (id, i) => queue(() => db.doc(`${T(id)}/slots/${i}`).delete()),
     act: (id, table, key, v) => queue(() => locked(`${T(id)}/logs/${table}`, (o) => (o.acts && key in o.acts ? null : { acts: { ...o.acts, [key]: v } }))),
+    // Lengthen a saved log. False means another page has already played on differently.
+    async extend(id, who, key, log) {
+      let how; await queue(() => locked(`${T(id)}/logs/${who}`, (o) => { how = mergeLog(o.acts?.[key], log); return how === "write" ? { acts: { ...o.acts, [key]: log } } : null }))
+      return how !== "clash"
+    },
     stats: {
       put: (rec, newer) => queue(() => locked("stats/" + rec.id, (o) => (newer(rec, o.id ? o : null) ? rec : null))),
       of: async (user) => (await allStats()).filter((r) => r.user === user),
