@@ -1,7 +1,7 @@
 import { seatName } from "../engine/orbit.js"
 import { typeName } from "../engine/profiles.js"
 import { MiniCards, signed, pct, tone, ord } from "./bits.jsx"
-import Standings from "./Standings.jsx"
+import Standings, { cutLines } from "./Standings.jsx"
 
 // After an orbit: who else held these cards, how each of them did, and what that is worth.
 export default function Score({ orb, me, t, format, next, nextLabel, left, reveal }) {
@@ -32,7 +32,7 @@ export default function Score({ orb, me, t, format, next, nextLabel, left, revea
         : <><b>{ord(my.place)} of {st.length}</b> with an average of {pct(my.pct)}{keep ? `. Top ${keep} make the cut after orbit ${S.orbits}.` : "."}</>}
     </div>
     <button className="b green full" onClick={next}>{nextLabel}{left != null ? ` (${left})` : ""}</button>
-    <details open={lastOrbit}><summary>Full standings</summary><Standings rows={st} me={me} keep={keep} reveal={reveal} /></details>
+    <details open={lastOrbit}><summary>Full standings</summary><Standings rows={st} me={me} cuts={cutLines(format, orb.stage)} reveal={reveal} /></details>
     <p className="note">Score is the average of your matchpoint percentages over every orbit so far. Ties are split by “vs field”: big blinds won compared with the others in your seat.</p>
   </>
 }

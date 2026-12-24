@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createOrbit, startHand, act } from "../engine/orbit.js"
-import { compute, runTable, isBot, botAct, applyLogged, actKey, FORMATS } from "../engine/tournament.js"
+import { compute, wholeField, runTable, isBot, botAct, applyLogged, actKey, FORMATS } from "../engine/tournament.js"
 import { saveResult } from "../engine/result.js"
 import { statRecord } from "../engine/stats.js"
 import { saveStats } from "../store/stats.js"
@@ -8,7 +8,7 @@ import { AWARDS } from "../awards.data.js"
 import { eventAwards } from "../engine/masterpoints.js"
 import Table, { BetControls } from "./Table.jsx"
 import Score from "./Score.jsx"
-import Standings from "./Standings.jsx"
+import Standings, { cutLines } from "./Standings.jsx"
 import { Page, playDing, playChips, signed, tone, ord, pct, useNow } from "./bits.jsx"
 
 const CLOCK = 30, GRACE = 75, BREAK = 25     // seconds
@@ -109,11 +109,11 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   if (ended) return <Final res={res} slots={data.slots} me={me} t={t} F={F} onExit={onExit} />
   const outAt = res.players[me]?.out
   if (outAt && g > 0 && !(orb && k >= 0)) return <Page wide onBack={onExit} back="Leave">
-    <h2>You finished {ord(outAt.place)} of {F.size}</h2><p className="sub">The final stage is still being played. This list updates by itself.</p><Standings rows={res.standings} me={me} /></Page>
+    <h2>You finished {ord(outAt.place)} of {F.size}</h2><p className="sub">The final stage is still being played. This list updates by itself.</p><Standings rows={wholeField(res)} me={me} cuts={cutLines(F, res.stage)} /></Page>
 
   if (!orb || k < 0) return <Page wide onBack={onExit} back="Leave">
     <h2>{slot?.from > res.g ? `You're in from orbit ${slot.from + 1}` : "Waiting for the other tables"}</h2>{awayBar}
-    <Waiting res={res} me={me} /><Standings rows={res.standings} me={me} keep={cut(F, res.stage)} caption="Standings so far" /></Page>
+    <Waiting res={res} me={me} /><Standings rows={wholeField(res)} me={me} cuts={cutLines(F, res.stage)} caption="Standings so far" /></Page>
 
   if (scored) {
     const o = res.orbits[g], lastOne = g === res.orbits.length - 1 && res.done, S = F.stages[o.stage], cutNow = o.orbit === S.orbits - 1 && F.stages[o.stage + 1]
@@ -140,7 +140,6 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
     </div>
   </div>
 }
-const cut = (F, s) => (F.stages[s + 1] ? F.stages[s + 1].tables * F.stages[s + 1].seats : 0)
 const article = (n) => (["Pair", "Straight", "Flush", "Full House", "Straight Flush"].includes(n) ? "a " + n.toLowerCase() : (n || "").toLowerCase())
 
 function Waiting({ res, me }) {
@@ -158,6 +157,6 @@ function Final({ res, slots, me, t, F, onExit }) {
     {my && <div className="strip" aria-label="Your score in each orbit">{res.players[me].pct.map((p, i) => <span key={i} title={`Orbit ${i + 1}: ${pct(p)}`}><i style={{ height: 6 + p * 44 }} className={p > .5 ? "up" : p < .5 ? "dn" : ""} /><small>{pct(p, 0)}</small></span>)}</div>}
     {won && <div className="where in">You earned <b>{won.mp.toFixed(2)} masterpoints</b>.{AWARDS.some((e) => e.id === t.id) ? "" : " They join your total once the result has been checked."}</div>}
     {t.official && my && !slots[me]?.uid && <p className="note">Masterpoints go to players with an account. Sign in before you take a seat next time to earn them.</p>}
-    <Standings rows={res.standings} me={me} awards={awards} reveal caption="Places past the final are fixed at the cut they missed." />
+    <Standings rows={res.standings} me={me} awards={awards} reveal cuts={cutLines(F, 0, true)} caption="Players below a cut line keep the place they had when they missed it." />
   </Page>
 }

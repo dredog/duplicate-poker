@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react"
-import { compute, FORMATS, orbitsIn, boardsIn } from "../engine/tournament.js"
+import { compute, wholeField, FORMATS, orbitsIn, boardsIn } from "../engine/tournament.js"
 import { savedResult } from "../engine/result.js"
 import { SCHEDULED } from "../schedule.js"
 import { once } from "../store/index.js"
-import Standings from "./Standings.jsx"
+import Standings, { cutLines } from "./Standings.jsx"
 import { Page, clockTime, pct } from "./bits.jsx"
 
 // There are no logins yet, so this only keeps the page out of the way. The password ships with the site.
@@ -18,10 +18,10 @@ function look(t, data) {
   if (kept) return { ...base, state: "Finished", at: kept.at, rows: kept.rows, done: true }
   if (!people.length) return { ...base, state: "Nobody joined" }
   const r = compute(t, data.slots, data.logs)
-  const rows = r.standings.map((x) => ({ ...x, orbits: r.players[x.id].pct }))
+  const rows = wholeField(r).map((x) => ({ ...x, orbits: r.players[x.id].pct }))
   if (r.done) return { ...base, state: "Finished", rows, done: true }
   const wait = [...new Set(r.current.tables.map((x) => x.run.waiting?.name).filter(Boolean))]
-  return { ...base, state: moves ? `Orbit ${r.g + 1} of ${orbitsIn(FORMATS[t.format])}` : "No moves yet", rows: r.g ? rows : null, wait }
+  return { ...base, state: moves ? `Orbit ${r.g + 1} of ${orbitsIn(FORMATS[t.format])}` : "No moves yet", rows: r.g ? rows : null, stage: r.stage, wait }
 }
 
 export default function Admin({ store, onBack }) {
@@ -64,6 +64,6 @@ function Event({ t, x }) {
     {x?.wait?.length > 0 && <p>Waiting for {x.wait.join(" and ")} to act.</p>}
     {human.length > 0 && <><h3>Score in each orbit</h3><div className="scroll"><table className="boards"><thead><tr><th>Player</th>{Array.from({ length: orbitsIn(F) }, (_, i) => <th key={i}>{i + 1}</th>)}</tr></thead>
       <tbody>{human.map((r) => <tr key={r.id}><td>{r.name}</td>{Array.from({ length: orbitsIn(F) }, (_, i) => <td key={i} className={r.orbits[i] > .5 ? "up" : r.orbits[i] < .5 ? "dn" : ""}>{r.orbits[i] == null ? "–" : pct(r.orbits[i], 0)}</td>)}</tr>)}</tbody></table></div></>}
-    {x?.rows ? <Standings rows={x.rows} reveal={x.done} caption={x.done ? "Final standings" : "Standings so far"} /> : x && !people.length ? <p>{t.startAt > Date.now() ? "No players signed up yet." : "No players signed up."}</p> : null}
+    {x?.rows ? <Standings rows={x.rows} reveal={x.done} cuts={cutLines(F, x.stage, x.done)} caption={x.done ? "Final standings" : "Standings so far"} /> : x && !people.length ? <p>{t.startAt > Date.now() ? "No players signed up yet." : "No players signed up."}</p> : null}
   </details>
 }
