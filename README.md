@@ -14,7 +14,7 @@ your stack is compared with the players who sat in your seat, with your cards, a
 - Every table in a stage has the same number of players. The size changes only between stages.
 - Stacks reset every orbit and carry from board to board inside it. Blinds are 5 and 10, plus a 10 big blind ante.
 - **Score** is the average of your matchpoint percentages over all orbits, earlier stages included. Ties go to "vs field", your big blinds won against the average of the others in your seat.
-- **IMPs** are a second score, shown beside matchpoints with the place they would give. They never decide places, cuts or masterpoints. Each comparison in your seat becomes International Match Points on the bridge scale, at 10 bridge points per big blind, the average is your orbit score, and orbits add up. The scale is in `src/engine/imps.js`.
+- **IMPs** are a second score, shown beside matchpoints with the place they would give. They never decide places, cuts or masterpoints. Each comparison in your seat becomes 0 to 16 International Match Points (2 bb is 1, 100 bb is 13, 150 bb is 16), the average is your orbit score, and orbits add up. The scale is in `src/engine/imps.js`.
 - Bots fill every seat nobody takes.
 - **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores 40% and −1 IMP for each orbit missed. The numbers are `LATE` in `src/engine/tournament.js` and `MISSED_IMPS` in `src/engine/imps.js`.
 - **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit a weaker stand-in bot takes over until you come back.

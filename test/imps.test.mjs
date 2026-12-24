@@ -4,15 +4,15 @@ import { toImps, crossImps, impPlaces, IMP_FROM, MISSED_IMPS } from "../src/engi
 import { compute, scoreSeat, openSeats, wholeField, FORMATS } from "../src/engine/tournament.js"
 import { packResult, savedResult } from "../src/engine/result.js"
 
-test("differences in big blinds follow the bridge scale", () => {
-  assert.equal(IMP_FROM.length, 24); assert.ok(IMP_FROM.every((x, i) => !i || x > IMP_FROM[i - 1]))
-  for (const [bb, n] of [[0, 0], [1, 0], [1.5, 0], [2, 1], [4.9, 1], [5, 2], [10, 3], [25, 6], [50, 11], [100, 14], [110, 15], [399.9, 23], [400, 24], [700, 24]]) {
+test("differences in big blinds follow the scale, and every number of IMPs can come up", () => {
+  assert.equal(IMP_FROM.length, 16); IMP_FROM.forEach((x, i) => { assert.equal(toImps(x), i + 1); assert.equal(toImps(x - .1), i) }); assert.ok(IMP_FROM.every((x, i) => !i || x > IMP_FROM[i - 1]))
+  for (const [bb, n] of [[0, 0], [1, 0], [1.5, 0], [2, 1], [4.9, 1], [5, 2], [10, 3], [25, 5], [50, 8], [99.9, 12], [100, 13], [150, 16], [700, 16]]) {
     assert.equal(toImps(bb), n, bb + " bb"); assert.equal(toImps(-bb), 0 - n, -bb + " bb")
   }
 })
 test("each comparison is converted first and averaged after", () => {
-  assert.equal(crossImps(1500, [1000, 1400], 10), (11 + 3) / 2)
-  assert.deepEqual(scoreSeat([1500, 1000, 1400]).map((s) => s.imps), [7, -10, 3])   // 11+3, -11-9, -3+9, halved
+  assert.equal(crossImps(1500, [1000, 1400], 10), (8 + 3) / 2)
+  assert.deepEqual(scoreSeat([1500, 1000, 1400]).map((s) => s.imps), [5.5, -7.5, 2])   // 8+3, -8-7, -3+7, halved
 })
 test("equal IMP totals share a place", () => assert.deepEqual(impPlaces([3, 7.5, 3, -1]), [2, 1, 2, 4]))
 

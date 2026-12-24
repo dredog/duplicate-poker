@@ -1,14 +1,13 @@
-// International Match Points, the scale bridge uses for team events (Law 78B). Shown beside matchpoints; places never depend on it.
-// One big blind counts as 10 bridge points, so with blinds of 5 and 10 the table reads directly in chips.
-// Over 418 simulated tournaments that put the middle comparison (10 bb) at 3 IMPs and a whole 100 bb stack at 14.
-export const POINTS_PER_BB = 10
-// The smallest difference worth 1, 2, 3 ... 24 IMPs.
-export const IMP_FROM = [20, 50, 90, 130, 170, 220, 270, 320, 370, 430, 500, 600, 750, 900, 1100, 1300, 1500, 1750, 2000, 2250, 2500, 3000, 3500, 4000]
+// International Match Points, bridge's score for team events, on our own scale made for stacks of about 100 big blinds.
+// Shown beside matchpoints; places never depend on them.
+// The smallest lead, in big blinds, worth 1, 2, 3 ... 16 IMPs. Over 418 simulated tournaments every step came up,
+// and the middle comparison (10 bb) is worth 3.
+export const IMP_FROM = [2, 5, 9, 14, 20, 27, 35, 44, 54, 65, 77, 88, 100, 113, 130, 150]
 // A missed orbit costs as many IMPs as a player who averages 40% loses per orbit in the same simulations.
 export const MISSED_IMPS = -1
 
 export const toImps = (bb) => {
-  const pts = Math.round(Math.abs(bb) * POINTS_PER_BB), n = IMP_FROM.filter((x) => pts >= x).length
+  const lead = Math.abs(bb) + 1e-9, n = IMP_FROM.filter((x) => lead >= x).length
   return bb < 0 ? 0 - n : n
 }
 // Cross-IMPs: turn each comparison into IMPs, then average them.
