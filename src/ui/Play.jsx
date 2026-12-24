@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createOrbit, startHand, act } from "../engine/orbit.js"
-import { compute, wholeField, runTable, isBot, botAct, applyLogged, actKey, FORMATS } from "../engine/tournament.js"
+import { compute, wholeField, runTable, isBot, botAct, applyLogged, actKey, maxMps, FORMATS } from "../engine/tournament.js"
 import { saveResult } from "../engine/result.js"
 import { statRecord } from "../engine/stats.js"
 import { saveStats } from "../store/stats.js"
@@ -9,7 +9,7 @@ import { eventAwards } from "../engine/masterpoints.js"
 import Table, { BetControls } from "./Table.jsx"
 import Score from "./Score.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
-import { Page, playDing, playChips, signed, tone, ord, pct, impText, useNow } from "./bits.jsx"
+import { Page, playDing, playChips, signed, tone, ord, pct, mpNum, impText, useNow } from "./bits.jsx"
 
 const CLOCK = 30, GRACE = 75, BREAK = 25     // seconds
 const findTable = (orb, me) => orb.tables.findIndex((x) => x.spec.seats.some((s) => s.id === me))
@@ -149,12 +149,14 @@ function Waiting({ res, me }) {
 }
 
 function Final({ res, slots, me, t, F, onExit }) {
-  const my = res.standings.find((r) => r.id === me), awards = useMemo(() => eventAwards(t, slots, res).rows, [t, slots, res]), won = awards.find((a) => a.id === me)
+  const my = res.standings.find((r) => r.id === me), awards = useMemo(() => eventAwards(t, slots, res).rows, [t, slots, res]), won = awards.find((a) => a.id === me), most = maxMps(F)
   return <Page wide onBack={onExit} back="Back to the lobby">
     <div className="over">{t.name || F.name} · Final result</div>
     <h2>{my ? (my.place === 1 ? "You won the tournament" : `You finished ${ord(my.place)} of ${F.size}`) : `${res.standings[0].name} won`}</h2>
-    {my && <div className="big"><b>{pct(my.pct)}</b><span>average matchpoints over {my.n} orbits. 50% is an average score for the field.</span><p className={"imp-line " + tone(my.imps)}>{impText(my.imps)}, {ord(my.impPlace)} by IMPs</p></div>}
-    {my && <div className="strip" aria-label="Your score in each orbit">{res.players[me].pct.map((p, i) => <span key={i} title={`Orbit ${i + 1}: ${pct(p)}`}><i style={{ height: 6 + p * 44 }} className={p > .5 ? "up" : p < .5 ? "dn" : ""} /><small>{pct(p, 0)}</small></span>)}</div>}
+    {my && <div className="big"><b>{pct(my.pct)}</b><span>overall score: your share of the possible matchpoints (MP), averaged over {my.n} orbits. 50% is an average score.</span><p className={"imp-line " + tone(my.imps)}>{impText(my.imps)}, {ord(my.impPlace)} by IMPs</p></div>}
+    {my && <h3>Your MP in each orbit</h3>}
+    {my && <div className="strip">{res.players[me].pct.map((p, i) => <span key={i} title={`Orbit ${i + 1}: ${mpNum({ pct: p, of: most[i] })} of ${most[i]} MP`}><i style={{ height: 6 + p * 44 }} className={p > .5 ? "up" : p < .5 ? "dn" : ""} /><small>{mpNum({ pct: p, of: most[i] })}</small></span>)}</div>}
+    {my && <p className="note">The most possible is {F.stages.slice(0, res.orbits[my.n - 1].stage + 1).map((s, i) => `${s.tables - 1} in each orbit of stage ${i + 1}`).join(" and ")}.</p>}
     {won && <div className="where in">You earned <b>{won.mp.toFixed(2)} masterpoints</b>.{AWARDS.some((e) => e.id === t.id) ? "" : " They join your total once the result has been checked."}</div>}
     {t.official && my && !slots[me]?.uid && <p className="note">Masterpoints go to players with an account. Sign in before you take a seat next time to earn them.</p>}
     <Standings rows={res.standings} me={me} awards={awards} reveal cuts={cutLines(F, 0, true)} caption="Players below a cut line keep the place they had when they missed it." />

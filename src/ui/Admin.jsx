@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react"
-import { compute, wholeField, FORMATS, orbitsIn, boardsIn } from "../engine/tournament.js"
+import { compute, wholeField, FORMATS, orbitsIn, boardsIn, maxMps } from "../engine/tournament.js"
 import { savedResult } from "../engine/result.js"
 import { SCHEDULED } from "../schedule.js"
 import { once } from "../store/index.js"
 import Standings, { cutLines } from "./Standings.jsx"
-import { Page, clockTime, pct } from "./bits.jsx"
+import { Page, clockTime, mpNum } from "./bits.jsx"
 
 // There are no logins yet, so this only keeps the page out of the way. The password ships with the site.
 const PASSWORD = "admin"
@@ -62,8 +62,8 @@ function Event({ t, x }) {
     <span className="go">{x ? x.state : "…"}<small>{win ? `won by ${win.name}` : `${people.length} ${people.length === 1 ? "player" : "players"}`}</small></span></summary>
     {people.length > 0 && <p><b>Players:</b> {people.map((p) => p.name + (p.from ? ` (joined in orbit ${p.from + 1})` : "")).join(", ")}</p>}
     {x?.wait?.length > 0 && <p>Waiting for {x.wait.join(" and ")} to act.</p>}
-    {human.length > 0 && <><h3>Score in each orbit</h3><div className="scroll"><table className="boards"><thead><tr><th>Player</th>{Array.from({ length: orbitsIn(F) }, (_, i) => <th key={i}>{i + 1}</th>)}</tr></thead>
-      <tbody>{human.map((r) => <tr key={r.id}><td>{r.name}</td>{Array.from({ length: orbitsIn(F) }, (_, i) => <td key={i} className={r.orbits[i] > .5 ? "up" : r.orbits[i] < .5 ? "dn" : ""}>{r.orbits[i] == null ? "–" : pct(r.orbits[i], 0)}</td>)}</tr>)}</tbody></table></div></>}
+    {human.length > 0 && <><h3>Matchpoints (MP) in each orbit</h3><p>The most possible is {F.stages.map((s, i) => `${s.tables - 1} in stage ${i + 1}`).join(", ")}.</p><div className="scroll"><table className="boards"><thead><tr><th>Player</th>{Array.from({ length: orbitsIn(F) }, (_, i) => <th key={i}>{i + 1}</th>)}</tr></thead>
+      <tbody>{human.map((r) => <tr key={r.id}><td>{r.name}</td>{Array.from({ length: orbitsIn(F) }, (_, i) => <td key={i} className={r.orbits[i] > .5 ? "up" : r.orbits[i] < .5 ? "dn" : ""}>{r.orbits[i] == null ? "–" : mpNum({ pct: r.orbits[i], of: maxMps(F)[i] })}</td>)}</tr>)}</tbody></table></div></>}
     {x?.rows ? <Standings rows={x.rows} reveal={x.done} cuts={cutLines(F, x.stage, x.done)} caption={x.done ? "Final standings" : "Standings so far"} /> : x && !people.length ? <p>{t.startAt > Date.now() ? "No players signed up yet." : "No players signed up."}</p> : null}
   </details>
 }

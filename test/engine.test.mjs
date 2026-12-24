@@ -139,3 +139,9 @@ test("cuts and the whole field are listed while later stages are played", () => 
     assert.deepEqual(all.map((x) => x.place), Array.from({ length: 28 }, (_, i) => i + 1))
   }
 })
+
+test("the most matchpoints in an orbit is one for every other table", async () => {
+  const { FORMATS, maxMps, orbitsIn } = await import("../src/engine/tournament.js")
+  assert.deepEqual(maxMps(FORMATS.standard), [2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1])
+  for (const f of Object.values(FORMATS)) assert.equal(maxMps(f).length, orbitsIn(f))
+})
