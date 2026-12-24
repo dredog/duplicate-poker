@@ -14,8 +14,8 @@ export function useTurnAlerts({ t, store, data, res, mine }) {
     if (seat == null || !wants || over || !store.touch) return
     const mark = () => {
       const hid = document.hidden
-      if (hid || now.current.data.slots[seat]?.hid) store.touch(t.id, seat, { hid: hid ? Date.now() : 0 }).catch(() => {})
-      if (!hid) return clearAlerts()
+      if (!hid) { if (now.current.data.slots[seat]?.hid) store.touch(t.id, seat, { hid: 0 }).catch(() => {}); return clearAlerts() }
+      const at = Date.now(); store.hide(t.id, seat, at).catch(() => document.hidden && store.touch(t.id, seat, { hid: at })).catch(() => {})
       const w = waiting(seat); if (w) askAlert(t, seat, w, true)
     }
     if (!document.hidden) mark()

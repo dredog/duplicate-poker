@@ -1,7 +1,9 @@
 // Shared storage on Firebase Firestore, used by the Vercel site.
 import { initializeApp } from "firebase/app"
 import { getFirestore, doc, collection, setDoc, deleteDoc, onSnapshot, updateDoc, runTransaction, query, orderBy, limit, where, getDocs } from "firebase/firestore"
+import { getAuth } from "firebase/auth"
 import { accounts } from "./account.js"
+const REST = "https://firestore.googleapis.com"
 export function firebaseStore(env) {
   const app = initializeApp({
     apiKey: env.VITE_FIREBASE_API_KEY, authDomain: env.VITE_FIREBASE_AUTH_DOMAIN, projectId: env.VITE_FIREBASE_PROJECT_ID,
@@ -22,6 +24,15 @@ export function firebaseStore(env) {
     },
     claim: (id, i, data) => change(at(id, "slots", i), (o) => (o.pid && o.pid !== data.pid ? null : data)),
     touch: (id, i, fields) => updateDoc(at(id, "slots", i), fields),
+    // Note when a player put the game in the background. A phone may freeze the page at any moment after that, and the
+    // library's own connection with it, so this is one plain request that the browser finishes by itself.
+    async hide(id, i, when) {
+      const token = await getAuth(app).currentUser?.getIdToken()
+      const r = await fetch(`${REST}/v1/projects/${env.VITE_FIREBASE_PROJECT_ID}/databases/(default)/documents/tourneys/${id}/slots/${i}?updateMask.fieldPaths=hid&currentDocument.exists=true&key=${env.VITE_FIREBASE_API_KEY}`, {
+        method: "PATCH", keepalive: true, headers: { "content-type": "application/json", ...(token && { authorization: "Bearer " + token }) }, body: JSON.stringify({ fields: { hid: { integerValue: String(when) } } }),
+      })
+      if (!r.ok) throw new Error("database " + r.status)
+    },
     leave: (id, i) => deleteDoc(at(id, "slots", i)),
     act: (id, table, key, v) => change(at(id, "logs", table), (o) => (o.acts && key in o.acts ? null : { acts: { ...o.acts, [key]: v } })),
     stats: {
