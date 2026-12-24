@@ -1,6 +1,6 @@
 // Measures every bot type with the player stats, then checks how often playerType() names it after 100 and 300 hands.
 import { runTable } from "../src/engine/tournament.js"
-import { drawTypes, TYPES } from "../src/engine/profiles.js"
+import { drawTypes, TYPES, BOTS } from "../src/engine/profiles.js"
 import { rngFrom } from "../src/engine/cards.js"
 import { countHand, emptyStats, addStats, statValue, playerType, STATS } from "../src/engine/stats.js"
 
@@ -8,7 +8,7 @@ const orbits = +process.argv[2] || 1500, r = rngFrom("types"), types = Object.ke
 for (let i = 0; i < orbits; i++) {
   const n = 5 + (i % 3), ty = drawTypes(n, r); ty[i % n] = types[i % types.length] // rare types need hands too
   const seats = ty.map((type, id) => ({ id, name: "", type }))
-  const { results } = runTable({ key: "types" + i, seats, stack: 1000, sb: 5, bb: 10, ante: 10, hands: n }, {}, {}).st
+  const { results } = runTable({ key: "types" + i, seats, stack: 1000, sb: 5, bb: 10, ante: 10, hands: n, bots: BOTS }, {}, {}).st
   ty.forEach((t, s) => {
     const c = emptyStats()
     // Bot actions are marked as nobody's choice, so take the mark off to count them here.
