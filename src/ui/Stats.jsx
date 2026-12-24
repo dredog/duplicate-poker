@@ -3,6 +3,8 @@ import { STATS, emptyStats, addStats, statValue, userKey, playerType, TAG_HANDS 
 import { TYPES } from "../engine/profiles.js"
 import { loadStats, recentPlayers } from "../store/stats.js"
 import { Page, pct, ord } from "./bits.jsx"
+import { mpOf, mps } from "./Masterpoints.jsx"
+import { rankOf } from "../engine/masterpoints.js"
 
 const FEW = 20 // fewer chances than this and the number is shown dimmed
 const show = (s, x) => {
@@ -26,6 +28,7 @@ export default function Stats({ name, onBack }) {
     <form className="lookup" onSubmit={(e) => { e.preventDefault(); look(typed.trim()) }}>
       <label className="field">Username<input id="who" value={typed} maxLength={18} autoComplete="off" onChange={(e) => setTyped(e.target.value)} /></label><button className="b blue">Look up</button></form>
     {recent.length > 0 && <div className="pick"><span>Recent players</span>{recent.map(([k, n]) => <button key={k} className={"chip " + (k === user ? "on" : "")} aria-pressed={k === user} onClick={() => look(n)}>{n}</button>)}</div>}
+    {mpOf(user) > 0 && <p className="sub">{rankOf(mpOf(user))}, {mps(mpOf(user))} masterpoints</p>}
     {user && !data && <p className="sub">Loading…</p>}
     {data && !data.shared && <p className="note">These are the games saved in this browser only. The shared stats can't be reached right now.</p>}
     {data && !all.length && <p className="sub">No hands recorded for this name yet. Stats are added after every orbit.</p>}

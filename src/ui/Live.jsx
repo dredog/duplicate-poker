@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { compute, wholeField, openSeats, botField, FORMATS, LATE, BOTS, boardsIn } from "../engine/tournament.js"
 import { seatOf } from "../store/index.js"
+import { eventAwards, scale } from "../engine/masterpoints.js"
 import Play from "./Play.jsx"
 import { PlayerTypes, useTypeName } from "./PlayerTag.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
@@ -42,10 +43,11 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
   if (t.bots > BOTS) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">This tournament needs the newest version of the game.</p><button className="b green full" onClick={() => location.reload()}>Reload the page</button></Page>
   if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || (slow ? "The tournament can't be reached yet. Still trying." : "Loading…")}</p></Page>
   if (begun && mine != null) return <Play t={t} data={data} store={store} me={+mine} onExit={onExit} onFinish={(r) => onFinish(t, r, +mine)} />
-  if (res && (watching || !canLate || full)) return <Page wide onBack={onExit}><h2>{t.name}</h2><p className="sub">{res.done ? "This tournament is over." : `Orbit ${g + 1} is being played. ${full ? "Every seat is taken." : "Entry has closed."}`}</p><Standings rows={wholeField(res)} reveal={res.done} cuts={cutLines(F, res.stage, res.done)} /></Page>
+  if (res && (watching || !canLate || full)) return <Page wide onBack={onExit}><h2>{t.name}</h2><p className="sub">{res.done ? "This tournament is over." : `Orbit ${g + 1} is being played. ${full ? "Every seat is taken." : "Entry has closed."}`}</p><Standings rows={wholeField(res)} awards={eventAwards(t, slots, res).rows} reveal={res.done} cuts={cutLines(F, res.stage, res.done)} /></Page>
   return <Page wide onBack={onExit}><div className="over">Live tournament</div><h2>{t.name}</h2>
     <div className="when">{begun ? <b>Under way, orbit {g + 1}</b> : now < t.startAt ? <><Countdown to={t.startAt} /><span>until {clockTime(t.startAt)}</span></> : <b>Starts when the first player sits down</b>}</div>
     <p className="sub">{shape(F)}. {boardsIn(F)} boards in all.</p>
+    {t.official && store.auth && <Prizes t={t} size={F.size} people={people} seat={slots[mine]} who={who} onAccount={onAccount} />}
     {mine != null ? <div className="where in"><b>You're in.</b> Keep this page open, or come back before the start. Play begins by itself.</div>
       : store.readOnly ? <p className="note">You can watch here. To play, ask the owner to invite you as an Editor.</p>
         : <><button className="b green full" disabled={busy || full} onClick={enter}>{busy ? "Saving your seat…" : begun && any ? "Enter late" : "Take a seat"}</button>
@@ -57,4 +59,12 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
     {mine != null && !begun && <button className="link" onClick={() => store.leave(t.id, mine)}>Give up my seat</button>}
     {res && !mine && <button className="link" onClick={() => setWatching(true)}>Just watch the standings</button>}
   </Page>
+}
+// What an official tournament is worth with the players signed up so far.
+function Prizes({ t, size, people, seat, who, onAccount }) {
+  const uids = new Set(people.map((p) => p.uid).filter(Boolean)); if (who.uid && !seat) uids.add(who.uid)
+  const pay = scale(size, uids.size, t.level)
+  return <p className="note"><b>Awards masterpoints.</b> First place earns {pay[0].toFixed(2)} with the players so far, and the top {pay.length} are paid. It grows as more players with accounts join.{" "}
+    {!who.uid && !seat && <><button className="link inline" onClick={onAccount}>Sign in or create an account</button> before you take a seat to earn them.</>}
+    {seat && !seat.uid && "Your seat was taken without an account, so it can't earn them. To change that before the start, give up your seat, sign in and take a seat again."}</p>
 }

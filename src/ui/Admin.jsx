@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { compute, wholeField, FORMATS, orbitsIn, boardsIn } from "../engine/tournament.js"
 import { savedResult } from "../engine/result.js"
 import { SCHEDULED } from "../schedule.js"
+import { once } from "../store/index.js"
 import Standings, { cutLines } from "./Standings.jsx"
 import { Page, clockTime, pct } from "./bits.jsx"
 
@@ -9,13 +10,6 @@ import { Page, clockTime, pct } from "./bits.jsx"
 const PASSWORD = "admin"
 let unlocked = false
 
-// Read one tournament once, using the same subscription the game uses.
-const once = (store, id) => new Promise((ok, no) => {
-  let off = null, over = false
-  const end = (f) => (x) => { if (over) return; over = true; clearTimeout(i); setTimeout(() => off?.()); f(x) }
-  const i = setTimeout(end(no), 15000)
-  off = store.watch(id, end(ok), end(no))
-})
 function look(t, data) {
   const people = Object.values(data.slots).sort((a, b) => a.at - b.at), moves = Object.keys(data.logs).some((k) => Object.keys(data.logs[k]).length)
   const base = { people, state: "", rows: null }

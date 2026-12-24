@@ -23,3 +23,10 @@ export function whoAmI(store, acct, name) {
 }
 // What a seat says about its player. A seat with a uid can only be changed by that account (see firestore.rules).
 export const seatOf = (who) => ({ name: who.name, pid: who.pid, ...(who.uid ? { uid: who.uid } : {}) })
+// Read one tournament once, using the same subscription the game uses.
+export const once = (store, id) => new Promise((ok, no) => {
+  let off = null, over = false
+  const end = (f) => (x) => { if (over) return; over = true; clearTimeout(i); setTimeout(() => off?.()); f(x) }
+  const i = setTimeout(end(no), 15000)
+  off = store.watch(id, end(ok), end(no))
+})
