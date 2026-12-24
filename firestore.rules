@@ -9,5 +9,15 @@ service cloud.firestore {
       match /slots/{s} { allow read, write: if true; }
       match /logs/{l} { allow read, create, update: if true; }
     }
+    // Player stats: one document for each player in each tournament. Counts can only go up.
+    match /stats/{s} {
+      allow read: if true;
+      allow create: if ok();
+      allow update: if ok() && request.resource.data.user == resource.data.user && request.resource.data.hands >= resource.data.hands;
+      function ok() {
+        let d = request.resource.data;
+        return d.id == s && d.user is string && d.user.size() > 0 && d.user.size() <= 40 && d.hands is int && d.at is int;
+      }
+    }
   }
 }

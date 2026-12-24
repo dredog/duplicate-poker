@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createOrbit, startHand, act } from "../engine/orbit.js"
 import { compute, runTable, isBot, botAct, applyLogged, actKey, FORMATS } from "../engine/tournament.js"
+import { statRecord } from "../engine/stats.js"
+import { saveStats } from "../store/stats.js"
 import Table, { BetControls } from "./Table.jsx"
 import Score from "./Score.jsx"
 import Standings from "./Standings.jsx"
@@ -85,6 +87,10 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   const wait = live && scored ? Math.max(0, BREAK - Math.floor((now - endAt.current) / 1000)) : null
   const next = useCallback(() => { setAck(false); setFast(false); setG((x) => x + 1) }, [])
   useEffect(() => { if (wait === 0) next() }, [wait === 0]) // eslint-disable-line
+
+  // Player stats: saved when my table finishes an orbit, and again when the orbit is scored.
+  const mineDone = !!res.current?.tables.some((x) => x.run.done && x.spec.seats.some((s) => s.id === me))
+  useEffect(() => { if (slot) saveStats(statRecord(t, res, me, Date.now())) }, [res.orbits.length, mineDone, res.done]) // eslint-disable-line
 
   const ended = res.done && (g >= res.orbits.length || (k < 0 && !!res.players[me]?.out))
   useEffect(() => { if (res.done && (ended || res.players[me]?.out)) onFinish?.(res) }, [res.done, ended]) // eslint-disable-line

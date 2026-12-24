@@ -6,6 +6,8 @@ import Lobby from "./ui/Lobby.jsx"
 import Live from "./ui/Live.jsx"
 import Play from "./ui/Play.jsx"
 import Definitions from "./ui/Definitions.jsx"
+import Stats from "./ui/Stats.jsx"
+import { sendStats } from "./store/stats.js"
 
 const newId = () => "t" + Math.random().toString(36).slice(2, 9)
 const newSeed = () => Math.random().toString(36).slice(2) + Date.now().toString(36)
@@ -21,6 +23,7 @@ export default function App() {
   const [store, setStore] = useState(null), [listed, setListed] = useState([]), [view, setView] = useState({ v: "lobby" }), [solo, setSolo] = useState(() => box.get("dp.solo"))
   const setName = (n) => { setNameRaw(n); box.set("dp.name", n) }
   useEffect(() => { let on = true; sharedStore().then((s) => on && setStore(s)); return () => { on = false } }, [])
+  useEffect(() => { sendStats() }, []) // anything left over from last time
   useEffect(() => (store ? store.list(setListed, () => {}) : undefined), [store])
   const live = [...SCHEDULED, ...listed.filter((t) => !SCHEDULED.some((s) => s.id === t.id) && FORMATS[t.format])].map((t) => ({ ...t, live: true }))
 
@@ -45,9 +48,10 @@ export default function App() {
   }, [])
 
   if (view.v === "defs") return <Definitions onBack={lobby} />
+  if (view.v === "stats") return <Stats name={name} onBack={lobby} />
   if (view.v === "solo" && solo) return <Solo key={solo.t.id} game={solo} onFinish={finish} onExit={lobby} />
   if (view.v === "live" && store) return <Live key={view.t.id} t={view.t} store={store} pid={myId(store)} name={name} onFinish={finish} onExit={lobby} />
   return <Lobby name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
-    onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })}
+    onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })}
     onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />
 }
