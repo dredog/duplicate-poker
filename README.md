@@ -86,7 +86,7 @@ Set the six `VITE_FIREBASE_…` variables in Vercel, then paste `firestore.rules
 Test-mode rules from the first setup stop working after 30 days, so an older database will refuse everything until you do this.
 
 To list a tournament for everyone, add a line to `src/schedule.js`. Anyone can also set one up from the lobby.
-Adding `#<tournament id>` to the site address links straight to it.
+Adding `#<tournament id>` to the site address links straight to it. `#about` links to "What are duplicate poker tournaments?" (`src/ui/About.jsx`), which takes its numbers from the engine; update its text when the format or scoring changes.
 
 `npm run build:claude` makes a single page for claude.ai, which uses the page's own storage instead of Firebase.
 

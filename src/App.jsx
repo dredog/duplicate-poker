@@ -9,6 +9,7 @@ import Play from "./ui/Play.jsx"
 import Game from "./ui/Game.jsx"
 import { CreateGame } from "./ui/Games.jsx"
 import Definitions from "./ui/Definitions.jsx"
+import About from "./ui/About.jsx"
 import Admin from "./ui/Admin.jsx"
 import Account from "./ui/Account.jsx"
 import Stats from "./ui/Stats.jsx"
@@ -30,7 +31,7 @@ function Solo({ game, onExit, onFinish }) {
 
 export default function App() {
   const [guest, setGuest] = useState(() => box.get("dp.name", "")), [acct, setAcct] = useState(null), [history, setHistory] = useState(() => box.get("dp.history", []))
-  const [store, setStore] = useState(null), [listed, setListed] = useState([]), [view, setView] = useState({ v: "lobby" }), [solo, setSolo] = useState(() => box.get("dp.solo")), [drill, setDrill] = useState(() => box.get("dp.practice"))
+  const [store, setStore] = useState(null), [listed, setListed] = useState([]), [view, setView] = useState(() => ({ v: location.hash === "#about" ? "about" : "lobby" })), [solo, setSolo] = useState(() => box.get("dp.solo")), [drill, setDrill] = useState(() => box.get("dp.practice"))
   const setName = (n) => { setGuest(n); box.set("dp.name", n) }
   const name = acct?.name || guest, who = whoAmI(store, acct, name) // signed in, the username is the account's
   useEffect(() => { let on = true; sharedStore().then((s) => on && setStore(s)); return () => { on = false } }, [])
@@ -39,8 +40,8 @@ export default function App() {
   useEffect(() => (store ? store.list(setListed, () => {}) : undefined), [store])
   const live = [...SCHEDULED.map((t) => ({ ...t, official: true })), ...listed.filter((t) => !SCHEDULED.some((s) => s.id === t.id) && FORMATS[t.format])].map((t) => ({ ...t, live: true }))
 
-  // A link ending in #<tournament id> opens that tournament.
-  const go = (v) => { setView(v); try { if (v.t) location.hash = v.t.id; else if (location.hash) location.hash = "lobby" } catch { /* framed */ } scrollTo(0, 0) }
+  // A link ending in #<tournament id> opens that tournament, and #about the page that explains the format.
+  const go = (v) => { setView(v); try { if (v.t) location.hash = v.t.id; else if (v.v === "about") location.hash = "about"; else if (location.hash) location.hash = "lobby" } catch { /* framed */ } scrollTo(0, 0) }
   const hash = location.hash.slice(1), linked = view.v === "lobby" && !view.seen && hash && live.find((t) => t.id === hash)
   useEffect(() => { if (linked && store && name.trim()) setView({ v: "live", t: linked }) }, [!!linked, !!store]) // eslint-disable-line
   const lobby = () => go({ v: "lobby", seen: true }), account = () => go({ v: "account" })
@@ -89,6 +90,7 @@ export default function App() {
     if (!t.live) { box.del("dp.solo"); setSolo((s) => (s ? { ...s, over: true } : s)) }
   }, [])
 
+  if (view.v === "about") return <About onBack={lobby} onDefs={() => go({ v: "defs" })} onMasterpoints={() => go({ v: "masterpoints" })} />
   if (view.v === "defs") return <Definitions onBack={lobby} />
   if (view.v === "coach") return <Coach name={name} onBack={lobby} onStats={() => go({ v: "stats" })} onPractice={() => go({ v: "practice" })} />
   if (view.v === "practice") return <PracticeSetup name={name} onBack={lobby} onStart={startPractice} saved={drill && !drill.over} onResume={() => go({ v: "drill" })} />
@@ -104,6 +106,6 @@ export default function App() {
   if (opening) return <Page onBack={() => setOpening(false)}><p className="sub">Opening the game…</p></Page>
   return <Lobby games={games} myGames={myGames} onGame={openGame} onNewGame={() => go({ v: "newgame" })} onCode={openCode} notice={notice} name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
     acct={acct} onAccount={store?.auth && account}
-    onOpen={(t) => go({ v: "live", t })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })} onMasterpoints={() => go({ v: "masterpoints" })} onPractice={() => go({ v: "practice" })} onCoach={() => go({ v: "coach" })} onAdmin={() => go({ v: "admin" })}
+    onOpen={(t) => go({ v: "live", t })} onAbout={() => go({ v: "about" })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })} onMasterpoints={() => go({ v: "masterpoints" })} onPractice={() => go({ v: "practice" })} onCoach={() => go({ v: "coach" })} onAdmin={() => go({ v: "admin" })}
     onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), bots: BOTS, ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />
 }
