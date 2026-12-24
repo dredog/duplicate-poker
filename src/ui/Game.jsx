@@ -3,6 +3,7 @@ import { createOrbit, startHand, act, seatName } from "../engine/orbit.js"
 import { decide } from "../engine/bots.js"
 import { typeName } from "../engine/profiles.js"
 import { replay, gameSpec, scoreGame, gameStats, mySeatIn, dealsInOrbit, mergeLog } from "../engine/games.js"
+import { seatOf } from "../store/index.js"
 import { saveStats } from "../store/stats.js"
 import { PlayerTypes, useTypeName } from "./PlayerTag.jsx"
 import Table, { BetControls } from "./Table.jsx"
@@ -12,9 +13,11 @@ import { Page, MiniCards, playDing, playChips, signed, tone, ord, pct } from "./
 const why = (e) => e.message || e.code || "no connection"
 
 // One stand-alone game: its front page, the table, and how each orbit compared.
-export default function Game({ t, store, pid, name, setName, onExit, onProgress }) {
-  const me = pid.replace(/[^\w-]/g, "_")
-  const [data, setData] = useState(null), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [view, setView] = useState({ v: "home" }), [round, setRound] = useState(0)
+const keyOf = (pid) => pid.replace(/[^\w-]/g, "_")
+export default function Game({ t, store, who, setName, onExit, onProgress, onAccount }) {
+  const [data, setData] = useState(null), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [view, setView] = useState({ v: "home" }), [round, setRound] = useState(0), [taken, setTaken] = useState(false)
+  // A seat taken before signing in is still this player's, so look for any of their ids.
+  const keys = who.pids.map(keyOf), me = keys.find((k) => data?.slots[k]) || keyOf(who.pid)
   useEffect(() => store.watch(t.id, setData, () => setErr("The connection was lost. Close this page and open it again.")), [t.id, store])
 
   // Actions not yet on the server. Each log holds the whole orbit so far, so sending the newest one is enough.
@@ -55,9 +58,9 @@ export default function Game({ t, store, pid, name, setName, onExit, onProgress 
   const warn = (err || unsaved) && <div className="banner bad" role="alert">{unsaved ? "Your last actions aren't saved yet. Still trying, so keep this page open." : err}</div>
   const home = () => { setView({ v: "home" }); scrollTo(0, 0) }, play = () => { setErr(""); setView({ v: "play", o: my?.ended || 0 }) }
   const start = async () => {
-    if (!name.trim()) return setErr("Enter your name first.")
-    setBusy(true); setErr("")
-    try { if (await store.claim(t.id, me, { name: name.trim().slice(0, 18), pid, from: 0, at: Date.now() })) play(); else setErr("Couldn't join. Try again.") } catch (e) { setErr("Couldn't join: " + why(e)) }
+    if (!who.name) return setErr("Enter a username first.")
+    setBusy(true); setErr(""); setTaken(false)
+    try { if (!who.uid && await store.auth?.taken(who.name)) setTaken(true); else if (await store.claim(t.id, me, { ...seatOf(who), from: 0, at: Date.now() })) play(); else setErr("Couldn't join. Try again.") } catch (e) { setErr("Couldn't join: " + why(e)) }
     setBusy(false)
   }
 
@@ -72,8 +75,9 @@ export default function Game({ t, store, pid, name, setName, onExit, onProgress 
     <div className="over">Stand-alone game · {t.public ? "public" : "invite only"}</div><h2>{t.name}</h2>
     <p className="sub">{t.deals} deals: {orbitsText(t)}. {t.stack / 10} big blinds, reset each orbit.</p>{warn}
     {my?.done && <div className="big">{my.pct != null ? <><b>{pct(my.pct)}</b><span>{ord(my.place)} of {res.finished} who {res.finished === 1 ? "has" : "have"} finished. This can move as more people play.</span></> : <span>You've played every deal. Your score appears when someone else plays these cards.</span>}</div>}
-    {!my && !store.readOnly && <><label className="field">Your name<input id="gname" value={name} maxLength={18} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
-      <button className="b green full" disabled={busy} onClick={start}>{busy ? "Joining…" : "Play"}</button><p className="note">Play at your own pace. You can leave and come back on this device.</p></>}
+    {!my && !store.readOnly && <>{who.uid ? <p className="sub">Playing as <b className="hum">{who.name}</b></p> : <NameField first={who.name} setName={setName} />}
+      {taken && <p className="bad" role="alert">{who.name} belongs to an account. If it's yours, <button className="link inline" onClick={onAccount}>sign in</button>. Otherwise pick another username.</p>}
+      <button className="b green full" disabled={busy} onClick={start}>{busy ? "Joining…" : "Play"}</button><p className="note">Play at your own pace. You can leave and come back{who.uid ? " on any device you're signed in on" : " on this device"}.</p></>}
     {!my && store.readOnly && <p className="note">You can look here. To play, ask the owner to invite you as an Editor.</p>}
     {my && !my.done && <button className="b green full" onClick={play}>{my.played || my.runs.length ? `Continue: orbit ${my.ended + 1} of ${res.orbits}, ${my.played} of ${t.deals} deals played` : "Start playing"}</button>}
     {my?.ended > 0 && <><h3>Your orbits</h3><div className="formats">{my.scores.slice(0, my.ended).map((s, o) => <button key={o} onClick={() => { setView({ v: "score", o }); scrollTo(0, 0) }}><b>Orbit {o + 1}</b><span className={s ? tone(s.pct - .5) : ""}>{s ? pct(s.pct) : "no comparison yet"}</span></button>)}</div></>}
@@ -93,6 +97,12 @@ function Board({ res, me, t }) {
 }
 
 const TypeTag = ({ name }) => { const type = useTypeName(name); return type ? <em className="tag human">{type}</em> : null }
+
+// who.name is trimmed, so the box keeps its own text while someone types a space.
+function NameField({ first, setName }) {
+  const [v, set] = useState(first)
+  return <label className="field">Username<input id="gname" value={v} maxLength={18} autoComplete="nickname" onChange={(e) => { set(e.target.value); setName(e.target.value) }} /></label>
+}
 
 function Invite({ t }) {
   const [said, setSaid] = useState(""), link = __CLAUDE_PAGE__ ? "" : location.origin + location.pathname + "#" + t.id

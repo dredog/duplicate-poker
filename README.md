@@ -26,7 +26,7 @@ An invite-only game opens from its link or its six-character code; it is unliste
 - Each player sits alone with the same five bots, in the same seat with the same cards, and plays at any time. There is no clock.
 - Stacks reset every six deals. A deal count that doesn't divide by six ends with a shorter orbit, which counts in proportion to its deals.
 - Matchpoints compare you with everyone else who has played that orbit, so scores can move as more people play.
-- They are saved next to the tournaments in Firestore with `format: "game"`, so `firestore.rules` needs no change.
+- They are saved next to the tournaments in Firestore with `format: "game"`, with each player's log under the same key as their seat.
 - Every action is saved, the bots' included, and so are the bots' types. Changing the bots never alters hands already played.
 
 ## Player stats
@@ -49,6 +49,12 @@ npm run sim            # how each player type does over many hands
 ```
 
 Games against bots need no server and are saved in the browser.
+
+### Accounts
+Anyone can play with just a username. An account (email and password) reserves one username, and only that account can then play under it or add to its stats.
+Emails stay in Firebase Authentication; `names/` and `users/` in Firestore hold the username only. Usernames can't be changed.
+To switch accounts on: Firebase console, Authentication, Get started, enable **Email/Password**, then publish `firestore.rules`.
+Until both are done, sign-up says it isn't available or can't save a username, and playing without an account works as before.
 
 ### Admin view
 **Admin** at the bottom of the lobby lists every live tournament with its players, orbit scores and standings. The password is in `src/ui/Admin.jsx` and ships with the site, so it keeps the page out of the way but does not protect the data. The final result is saved with each tournament when it ends, so later engine changes don't alter it.

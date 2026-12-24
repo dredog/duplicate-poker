@@ -2,15 +2,17 @@
 import { initializeApp } from "firebase/app"
 import { mergeLog } from "../engine/games.js"
 import { getFirestore, doc, collection, getDoc, getCountFromServer, setDoc, deleteDoc, onSnapshot, runTransaction, query, orderBy, limit, where, getDocs } from "firebase/firestore"
+import { accounts } from "./account.js"
 export function firebaseStore(env) {
-  const db = getFirestore(initializeApp({
+  const app = initializeApp({
     apiKey: env.VITE_FIREBASE_API_KEY, authDomain: env.VITE_FIREBASE_AUTH_DOMAIN, projectId: env.VITE_FIREBASE_PROJECT_ID,
     storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET, messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID, appId: env.VITE_FIREBASE_APP_ID,
-  }))
+  })
+  const auth = accounts(app), db = getFirestore(app)
   const change = (ref, f) => runTransaction(db, async (tx) => { const s = await tx.get(ref), next = f(s.exists() ? s.data() : {}); if (next) tx.set(ref, next); return !!next })
   const at = (id, k, i) => doc(db, "tourneys", id, k, String(i))
   return {
-    kind: "firebase", live: true, uid: null,
+    kind: "firebase", live: true, uid: null, auth,
     async create(t) { await setDoc(doc(db, "tourneys", t.id), t); return t },
     list: (cb, err, max = 80) => onSnapshot(query(collection(db, "tourneys"), orderBy("startAt", "desc"), limit(max)), (s) => cb(s.docs.map((d) => d.data())), err),
     get: async (id) => { const s = await getDoc(doc(db, "tourneys", id)); return s.exists() ? s.data() : null },
