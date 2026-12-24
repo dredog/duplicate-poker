@@ -18,6 +18,8 @@ export const FORMATS = {
 }
 export const formatOf = (t) => (t.format === "practice" ? PRACTICE : FORMATS[t.format])
 export const boardsIn = (f) => f.stages.reduce((a, s) => a + s.orbits * s.seats, 0)
+// Where each cut falls: one entry for every stage after the first, with the number of players who go through.
+export const cutsIn = (f) => f.stages.slice(1).map((s, i) => ({ stage: i, at: s.tables * s.seats }))
 export const orbitsIn = (f) => f.stages.reduce((a, s) => a + s.orbits, 0)
 
 // Late entry: a newcomer takes over a bot's seat at the next orbit break. Change the two numbers to change the rule.
@@ -138,6 +140,8 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
 }
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0)
 const row = (p, place) => ({ id: p.id, name: p.name, human: p.human, pid: p.pid, type: p.type, pct: avg(p.pct), diff: p.diff, n: p.pct.length, last: p.pct[p.pct.length - 1], place, out: p.out })
+// The whole field, also while a later stage is played: those still in, then everyone who missed a cut.
+export const wholeField = (r) => (r.done ? r.standings : [...r.standings, ...r.players.filter((p) => p.out).sort((a, b) => a.out.place - b.out.place).map((p) => row(p, p.out.place))])
 // Highest average matchpoint score first. Ties go to the better total against the field in big blinds.
 export function rank(players, field) {
   const rs = field.map((id) => row(players[id], 0)).sort((a, b) => Math.round((b.pct - a.pct) * 1e9) || b.diff - a.diff || a.id - b.id)

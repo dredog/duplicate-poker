@@ -105,3 +105,4 @@ form{display:flex;flex-direction:column;gap:14px}
 .num{width:92px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center;font-size:16px}
 .code{flex-direction:row}.code input{flex:1 1 150px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:16px}.code .b{flex:0 0 90px}
 .whoami{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:10px;padding:4px 14px}.whoami b{color:var(--gold)}
+.admin .boards td:nth-child(3){font-weight:400}.admin .boards td:nth-child(2),.admin .boards th:nth-child(2){text-align:right}.admin .boards td:first-child{white-space:nowrap}
