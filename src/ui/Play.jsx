@@ -4,6 +4,7 @@ import { compute, runTable, isBot, botAct, applyLogged, actKey, FORMATS } from "
 import { statRecord } from "../engine/stats.js"
 import { playerCoach } from "../engine/coach.js"
 import { saveStats } from "../store/stats.js"
+import { saveResult } from "../engine/result.js"
 import Table, { BetControls } from "./Table.jsx"
 import Score from "./Score.jsx"
 import Standings from "./Standings.jsx"
@@ -96,6 +97,9 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
 
   const ended = res.done && (g >= res.orbits.length || (k < 0 && !!res.players[me]?.out))
   useEffect(() => { if (res.done && (ended || res.players[me]?.out)) onFinish?.(res) }, [res.done, ended]) // eslint-disable-line
+
+  // Whoever is here when it ends keeps the result with the tournament. Only the first one is stored.
+  useEffect(() => { if (res.done) saveResult(store, t, res, dataRef.current.logs) }, [res.done]) // eslint-disable-line
 
   const reveal = t.reveal || res.done
   const away = !!res.auto[me] && slot && !(slot.back > res.g)

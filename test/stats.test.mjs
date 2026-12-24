@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { createOrbit, act } from "../src/engine/orbit.js"
 import { runTable, compute, openSeats } from "../src/engine/tournament.js"
-import { countHand, emptyStats, addStats, statValue, statRecord, playerStats, userKey, isNewer } from "../src/engine/stats.js"
+import { countHand, emptyStats, addStats, statValue, statRecord, playerStats, userKey, isNewer, playerType, TAG_HANDS } from "../src/engine/stats.js"
 
 // Six seats, button in seat 0, so seat 1 is SB, 2 is BB, 3 acts first, 5 is CO.
 const spec = (key = "k", human) => ({ key, seats: Array.from({ length: 6 }, (_, id) => ({ id, name: "P" + id, type: "balanced", human: id === human })), stack: 1000, sb: 5, bb: 10, ante: 10, hands: 6 })
@@ -62,4 +62,9 @@ test("a whole tournament adds up, for people only and only from when they joined
   assert.equal(playerStats(res, openSeats(t, slots)[0]).hands, 0) // a bot
   assert.ok(ann.place > 0 && isNewer(ann, early) && !isNewer(early, ann) && !isNewer({ ...ann, hands: 99 }, ann))
   const sum = [ann, early].reduce(addStats, emptyStats()); assert.equal(sum.vpip[1], ann.vpip[1] + early.vpip[1])
+})
+test("a player type needs enough hands and follows VPIP, PFR and aggression", () => {
+  const p = (vpip, pfr, limp, afq, hands = TAG_HANDS) => ({ ...emptyStats(), hands, vpip: [vpip, 100], pfr: [pfr, 100], limp: [limp, 100], afq: [afq, 100] })
+  assert.equal(playerType(p(45, 32, 4, 73, TAG_HANDS - 1)), null)
+  assert.deepEqual([p(45, 32, 4, 73), p(17, 10, 2, 42), p(42, 8, 15, 20), p(41, 7, 40, 27), p(25, 17, 3, 56), p(31, 19, 4, 49)].map(playerType), ["maniac", "nit", "station", "limper", "tag", "balanced"])
 })

@@ -22,6 +22,9 @@ your stack is compared with the players who sat in your seat, with your cards, a
 
 VPIP, PFR, 3-bet, aggression and the rest are counted after every orbit and saved under the player's username, with no password.
 Two people using the same name share one set of stats. Hands where the clock or the autopilot acted for the player are left out.
+After 100 hands a player is tagged with the player type they play most like. `npm run types` measures the bots with the same stats, which is
+where the cut-offs in `playerType` come from, so run it again after changing the bots.
+
 Each tournament's counts are saved as played, not worked out again later, because changing the bots changes how old logs replay.
 
 ## Running it
@@ -35,6 +38,9 @@ npm run sim            # how each player type does over many hands
 ```
 
 Games against bots need no server and are saved in the browser.
+
+### Admin view
+**Admin** at the bottom of the lobby lists every live tournament with its players, orbit scores and standings. The password is in `src/ui/Admin.jsx` and ships with the site, so it keeps the page out of the way but does not protect the data. The final result is saved with each tournament when it ends, so later engine changes don't alter it.
 
 ### Live tournaments on Vercel
 
