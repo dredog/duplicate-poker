@@ -11,6 +11,7 @@ export { BOTS }
 export const SB = 5, BB = 10, ANTE = 10
 export const FORMATS = {
   standard: { name: "Standard", size: 18, stages: [{ tables: 3, seats: 6, orbits: 6 }, { tables: 2, seats: 5, orbits: 6 }] },
+  open: { name: "No cut", size: 18, stages: [{ tables: 3, seats: 6, orbits: 12 }] },
   long: { name: "Long", size: 18, stages: [{ tables: 3, seats: 6, orbits: 8 }, { tables: 2, seats: 5, orbits: 8 }] },
   three: { name: "Three-stage", size: 28, stages: [{ tables: 4, seats: 7, orbits: 5 }, { tables: 3, seats: 6, orbits: 5 }, { tables: 2, seats: 5, orbits: 6 }] },
 }
@@ -33,7 +34,9 @@ export function openSeats(t, slots) {
   const n = FORMATS[t.format].size
   return shuffle(Array.from({ length: n }, (_, i) => i), rngFrom("draw|" + t.seed)).filter((i) => !slots[i])
 }
-export const tableKey = (g, t) => `o${g}t${t}`
+// `rev` sets a tournament's saved actions apart. Give a listed tournament a new one when its format changes, so that
+// pages opened before the change can't add moves from the old format.
+export const tableKey = (g, k, rev = "") => `${rev}o${g}t${k}`
 export const actKey = (st) => `h${st.hand}_${st.k}`
 
 export const isBot = (seat, auto) => !seat.human || !!auto[seat.id]
@@ -95,13 +98,13 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
       for (let k = 0; k < S.tables; k++) {
         const seats = plan.map((row) => { const p = players[row[k]], human = p.human && p.from <= g; return { id: p.id, name: human ? p.name : p.bot.name, type: p.type, human } })
         const spec = { key: `${t.seed}|${g}`, seats, stack: t.stack || 1000, sb: SB, bb: BB, ante: ANTE, hands: S.seats, bots: t.bots || 1 }
-        const acts = logs[tableKey(g, k)] || {}
+        const acts = logs[tableKey(g, k, t.rev)] || {}
         const sig = seats.map((s) => s.id + (s.human ? (auto[s.id] ? "a" : "h") : "b")).join() + (seats.some((s) => s.human && !auto[s.id]) ? JSON.stringify(acts) : "")
         const ck = tableKey(g, k); let hit = cache[ck]
         if (!hit || hit.sig !== sig) hit = cache[ck] = { sig, run: runTable(spec, acts, auto), spec }
         tables.push(hit); runs.push(hit.run)
       }
-      const cur = { ...base, tables: tables.map((x, k) => ({ key: tableKey(g, k), spec: x.spec, run: x.run })), startAuto: { ...auto } }
+      const cur = { ...base, tables: tables.map((x, k) => ({ key: tableKey(g, k, t.rev), spec: x.spec, run: x.run })), startAuto: { ...auto } }
       if (!runs.every((r) => r.done)) return { done: false, current: cur, players, orbits, field, g, stage: sI, orbit: o, auto, standings: rank(players, field) }
       // Score each seat across the tables.
       cur.score = {}
