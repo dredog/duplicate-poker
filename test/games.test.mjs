@@ -56,6 +56,8 @@ test("players are scored per orbit, short orbits count for less, and unfinished 
   assert.equal(by.d.place, undefined); assert.equal(by.d.played, 6); assert.equal(by.e.played, 0); assert.equal(by.e.pct, null)
   assert.equal(by.a.scores[0].of, 3); assert.equal(by.a.scores[1].of, 2)
   for (let o = 0; o < 4; o++) { const s = r.players.map((p) => p.scores[o]).filter(Boolean); assert.ok(Math.abs(s.reduce((x, y) => x + y.pct, 0) - s.length / 2) < 1e-9) }
+  for (const p of r.players) assert.ok(Math.abs(p.imps - p.scores.reduce((x, s) => x + (s ? s.imps : 0), 0)) < 1e-9)
+  assert.deepEqual(r.players.map((p) => p.impPlace > 0), [true, true, true, false, false])
   const w = [6, 6, 6, 2]; assert.ok(Math.abs(by.b.pct - by.b.scores.reduce((x, s, o) => x + s.pct * w[o], 0) / 20) < 1e-9)
 })
 test("one player alone has no score yet", () => {

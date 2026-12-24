@@ -17,6 +17,7 @@ export const MiniCards = ({ cs }) => <span className="mini">{cs.map((c) => <span
 
 export const signed = (n, d = 0) => { const v = +n.toFixed(d), z = v === 0 ? 0 : v; return (z > 0 ? "+" : z < 0 ? "−" : "") + Math.abs(z).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) }
 export const pct = (x, d = 1) => (x * 100).toFixed(d).replace(/\.0$/, "") + "%"
+export const impText = (n, d = 1) => `${signed(n, d)} ${Math.abs(n) === 1 ? "IMP" : "IMPs"}`
 export const tone = (n) => (n > 0 ? "up" : n < 0 ? "dn" : "")
 export const ord = (n) => { const t = n % 100; return n + (t > 10 && t < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th") }
 export const clockTime = (ms) => new Date(ms).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
