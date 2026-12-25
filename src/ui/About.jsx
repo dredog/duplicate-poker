@@ -2,6 +2,7 @@ import { BB, FULL, FORMATS, CHOICES, LATE, boardsIn, cutsIn, orbitsIn, scoreSeat
 import { MISSED_IMPS, crossImps, toImps } from "../engine/imps.js"
 import { OrbitCell } from "./Score.jsx"
 import { MP } from "../engine/masterpoints.js"
+import Reference from "./Definitions.jsx"
 import { Page, impText, pct, signed, tone } from "./bits.jsx"
 
 // Two made-up orbits at three tables, scored by the same code as a real one. Your chips come first.
@@ -20,7 +21,7 @@ function Example({ title, chips, say }) {
     <p>{say}</p></div>
 }
 
-export default function About({ onBack, onDefs, onMasterpoints }) {
+export default function About({ onBack, onMasterpoints }) {
   const F = FORMATS.open, long = FORMATS.extended, [first, last] = long.stages, [cut] = cutsIn(long)
   return <Page wide onBack={onBack}><div className="about"><h2>What are duplicate poker tournaments?</h2>
     <p>They are No Limit Hold'em tournaments where every table is dealt the same cards. The player in your seat at each of the other tables gets the same hole cards as you, and the same flop, turn and river. You are scored against those players, so what counts is how well you play your cards, not how good they are.</p>
@@ -45,6 +46,8 @@ export default function About({ onBack, onDefs, onMasterpoints }) {
     <p><b>Your total</b> is the sum of your orbits. 0 is average, and the highest total after the last orbit wins. Players who miss a cut finish below everyone who made it.</p>
     <p><b>Matchpoints</b> (MP) are a second score, shown beside your IMPs. You earn 1 MP for each player in your seat who finished with fewer chips than you, and ½ MP for each tie, however big the gap. Overall they are a percentage of the most possible, where 50% is average. They split ties in IMPs.</p>
     <p><b>Masterpoints</b> are a lifetime total, as in bridge. The top {pct(MP.depth, 0)} in official tournaments can earn them if they have an account. <button className="link inline" onClick={onMasterpoints}>See how they are awarded</button></p>
-    <button className="b slate full" onClick={onDefs}>IMP scale, player types, charts and poker terms</button>
+
+    <h3>More detail</h3>
+    <Reference />
   </div></Page>
 }
