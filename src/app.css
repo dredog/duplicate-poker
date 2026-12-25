@@ -130,6 +130,7 @@ form{display:flex;flex-direction:column;gap:14px}
 .stats dt{font-weight:700}.stats dd{grid-row:1/3;grid-column:2;text-align:right;font-variant-numeric:tabular-nums}.stats dd b{display:block;font-size:22px;line-height:1.15;color:var(--gold)}.stats dd small{font-size:13px;color:var(--dim)}.stats p{font-size:14px;color:var(--dim)}
 .sizes td{vertical-align:top}.sizes td b{font-size:19px;color:var(--gold)}.sizes td small{display:block;font-size:13px;color:var(--dim)}.sizes .few b{color:var(--dim)}
 .stats .few dd b{color:var(--dim)}
+.alerts{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:10px}.alerts.small{display:contents}.alerts.small .chip{order:1;flex:none;min-height:30px;padding:2px 9px;font-size:13px}.alerts.small .banner,.alerts.small .bad{position:absolute;z-index:20;top:44px;left:8px;right:8px;width:auto;background:#1b1a12;padding:10px 12px;font-size:15px}.alerts ol{margin:6px 0 0 22px;text-align:left}
 /* coach */
 .tips{list-style:none;display:grid;gap:12px}.tips li{border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:10px;padding:12px 14px;display:grid;gap:6px}.tips h3{margin:0;font-size:18px}.tips p{font-size:15px}.tips .nums{color:var(--dim)}.tips .nums b{color:var(--ink)}.tips .note{font-size:14px;border-top:1px solid var(--line);padding-top:6px}
 .sits td small{display:block;font-size:13px;color:var(--dim)}

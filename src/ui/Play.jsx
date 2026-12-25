@@ -19,7 +19,7 @@ import { Page, Back, playDing, playChips, signed, tone, ord, pct, mpNum, impText
 const CLOCK = 30, GRACE = 75, BREAK = 25     // seconds
 const findTable = (orb, me) => orb.tables.findIndex((x) => x.spec.seats.some((s) => s.id === me))
 
-export default function Play({ t, data, store, me, onExit, onFinish }) {
+export default function Play({ t, data, store, me, alerts, onExit, onFinish }) {
   const F = formatOf(t), practice = t.format === "practice", cache = useRef({}), [, bump] = useState(0), redraw = () => bump((n) => n + 1)
   const res = useMemo(() => compute(t, data.slots, data.logs, cache.current), [t, data])
   const slot = data.slots[me], people = Object.keys(data.slots).length, live = !!t.live
@@ -160,7 +160,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   const gone = st.spec.seats.filter((s) => s.human && s.id !== me && R.auto[s.id] && !orb.startAuto[s.id])
   for (const s of gone) told.current[g + "|" + s.id] ??= st.hand
   const news = gone.filter((s) => told.current[g + "|" + s.id] === st.hand).map((s) => s.name)
-  return <div className="play"><div className="top">{bar}
+  return <div className="play"><div className="top">{bar}{alerts}
     <div className="info"><span>{F.stages.length > 1 && `Stage ${orb.stage + 1} · `}Orbit {orb.orbit + 1}/{S.orbits} · Board {st.hand + 1}/{S.seats}</span><span>Table {k + 1}</span>
       <span>This orbit <b className={tone(net)}>{signed(net)}</b></span>{prev && <Rank res={res} g={g} stage={orb.stage} F={F} me={me} mine={prev} reveal={reveal} turn={mineNow} left={left} />}</div></div>
     {lostBar}{awayBar}{news.length > 0 && <div className="banner" role="status"><b>{news.join(" and ")}</b> ran out of time twice. A bot is playing {news.length > 1 ? "their seats" : "their seat"} now.</div>}{err && <div className="banner bad" role="alert">{err}</div>}

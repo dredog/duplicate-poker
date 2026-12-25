@@ -10,6 +10,7 @@ import Standings, { cutLines } from "./Standings.jsx"
 import { Page, Ask, Countdown, clockTime, useNow, pct, onImps, impText } from "./bits.jsx"
 import { mainScore, MISSED_IMPS } from "../engine/imps.js"
 import { shape } from "./Lobby.jsx"
+import { AlertSwitch, useTurnAlerts } from "./Alerts.jsx"
 
 // A live tournament: sign-up before the start, late entry early on, watching after that.
 const Signed = ({ p, you }) => { const type = useTypeName(p.name); return <li className="human">{p.name}{you ? " (you)" : ""}{type && <small> {type}</small>}</li> }
@@ -35,6 +36,8 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
   const res = useMemo(() => (data && begun ? compute(t, data.slots, data.logs, cache.current) : null), [t, data, begun])
   const any = !!data && Object.values(data.logs).some((l) => Object.keys(l).length), g = res ? res.g : 0
   const canLate = !res || (!res.done && (!any || g < lateUntil(F))), full = people.length >= F.size
+  useTurnAlerts({ t, store, data, res, mine })
+  const alerts = (small) => mine != null && <AlertSwitch t={t} store={store} seat={+mine} slot={slots[mine]} small={small} />
   const enter = async () => {
     setBusy(true); setErr(""); setTaken(false)
     try {
@@ -49,13 +52,13 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
   if (t.bots > BOTS) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">This tournament needs the newest version of the game.</p><button className="b green full" onClick={() => location.reload()}>Reload the page</button></Page>
   if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || (slow || lost ? "The tournament can't be reached yet. Still trying." : "Loading…")}</p></Page>
   if (closed) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">Nobody signed up, so this one wasn't played. The next one is on the front page.</p></Page>
-  if (begun && mine != null) return <Play t={t} data={data} store={store} me={+mine} onExit={onExit} onFinish={(r) => onFinish(t, r, +mine)} />
+  if (begun && mine != null) return <Play t={t} data={data} store={store} me={+mine} alerts={alerts(true)} onExit={onExit} onFinish={(r) => onFinish(t, r, +mine)} />
   if (res && (watching || !canLate || full)) return <Page wide onBack={onExit}><h2>{t.name}</h2><p className="sub">{res.done ? "This tournament is over." : `Orbit ${g + 1} is being played. ${full ? "Every seat is taken." : "Entry has closed."}`}</p><Standings rows={wholeField(res)} awards={eventAwards(t, slots, res).rows} reveal={res.done || showsTypes(t)} cuts={cutLines(F, res.stage, res.done)} /><LookBack orbits={res.orbits} reveal={res.done || showsTypes(t)} /></Page>
   return <Page wide onBack={onExit}><div className="over">Live tournament</div><h2>{t.name}</h2>
     <div className="when">{begun ? <b>Under way, orbit {g + 1}</b> : now < t.startAt ? <><Countdown to={t.startAt} /><span>until {clockTime(t.startAt)}</span></> : <b>Starts when the first player sits down</b>}</div>
     <p className="sub">{shape(F)}. {boardsIn(F)} boards in all.{F.stages.length === 1 && " There is no cut, so everyone plays to the end."}</p>
     {t.official && store.auth && <Prizes t={t} size={F.size} people={people} seat={slots[mine]} who={who} onAccount={onAccount} />}
-    {mine != null ? <div className="where in"><b>You're in.</b> Keep this page open, or come back before the start. Play begins by itself.</div>
+    {mine != null ? <div className="where in"><b>You're in.</b> Keep this page open, or come back before the start. Play begins by itself.{alerts()}</div>
       : store.readOnly ? <p className="note">You can watch here. To play, ask the owner to invite you as an Editor.</p>
         : <><button className="b green full" disabled={busy || full} onClick={enter}>{busy ? "Saving your seat…" : begun && any ? "Enter late" : "Take a seat"}</button>
           <p className="note">{begun && any ? `You take over a bot's seat from orbit ${g + 2} and score ${pct(LATE.missedPct, 0)}${onImps({ main: mainScore(t) }) ? ` of the possible matchpoints and ${impText(MISSED_IMPS, 0)}` : " of the possible matchpoints"} for ${g ? `each of the ${g + 1} orbits` : "the orbit"} you missed.` : `Can't make the start? You can join until orbit ${lateUntil(F)} is over.`}</p></>}

@@ -1,11 +1,13 @@
 // Shared storage on Firebase Firestore, used by the Vercel site.
 import { initializeApp } from "firebase/app"
+import { getAuth } from "firebase/auth"
 import { mergeLog } from "../engine/games.js"
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getDocFromServer, getDocsFromServer, doc, collection, getDoc, getCountFromServer, setDoc, deleteDoc, onSnapshot, runTransaction, query, orderBy, limit, where, getDocs, disableNetwork, enableNetwork } from "firebase/firestore"
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getDocFromServer, getDocsFromServer, doc, collection, getDoc, getCountFromServer, setDoc, deleteDoc, onSnapshot, updateDoc, runTransaction, query, orderBy, limit, where, getDocs, disableNetwork, enableNetwork } from "firebase/firestore"
 import { amend } from "../schedule.js"
 import { END } from "../engine/tournament.js"
 import { accounts } from "./account.js"
 import { keepAwake } from "./wake.js"
+const REST = "https://firestore.googleapis.com"
 export function firebaseStore(env) {
   const app = initializeApp({
     apiKey: env.VITE_FIREBASE_API_KEY, authDomain: env.VITE_FIREBASE_AUTH_DOMAIN, projectId: env.VITE_FIREBASE_PROJECT_ID,
@@ -72,6 +74,16 @@ export function firebaseStore(env) {
       return () => { over = true; behind.delete(me); clearTimeout(again); clearTimeout(ask); open.forEach(stop) }
     },
     claim: (id, i, data) => change(at(id, "slots", i), (o) => (o.pid && o.pid !== data.pid ? null : data)),
+    touch: (id, i, fields) => updateDoc(at(id, "slots", i), fields),
+    // Note when a player put the game in the background. A phone may freeze the page at any moment after that, and the
+    // library's own connection with it, so this is one plain request that the browser finishes by itself.
+    async hide(id, i, when) {
+      const token = await getAuth(app).currentUser?.getIdToken()
+      const r = await fetch(`${REST}/v1/projects/${env.VITE_FIREBASE_PROJECT_ID}/databases/(default)/documents/tourneys/${id}/slots/${i}?updateMask.fieldPaths=hid&currentDocument.exists=true&key=${env.VITE_FIREBASE_API_KEY}`, {
+        method: "PATCH", keepalive: true, headers: { "content-type": "application/json", ...(token && { authorization: "Bearer " + token }) }, body: JSON.stringify({ fields: { hid: { integerValue: String(when) } } }),
+      })
+      if (!r.ok) throw new Error("database " + r.status)
+    },
     leave: (id, i) => deleteDoc(at(id, "slots", i)),
     // Add an action without reading the table first. The rules refuse to change one that is already saved: false means someone
     // else's came first. With no connection it waits, and is sent once there is one. The next action waits for it, and is
