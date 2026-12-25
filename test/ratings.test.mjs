@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { RATING, chance, weight, botRating, rate, ratings, ratedEvent } from "../src/engine/ratings.js"
+import { RATING, chance, weight, botRating, rate, ratings, ratedEvent, guestKey, isGuest } from "../src/engine/ratings.js"
 import { BOT_RATINGS } from "../src/engine/bot-ratings.data.js"
 import { RATED } from "../src/ratings.data.js"
 import { compute } from "../src/engine/tournament.js"
@@ -58,13 +58,22 @@ test("every bot type has a rating, with Balanced at 1500, and a newer version bo
   for (const k in TYPES) assert.ok(BOT_RATINGS[5][k] > 1200 && BOT_RATINGS[5][k] < 1700, k)
   assert.equal(botRating("balanced", 5), 1500); assert.equal(botRating("nit", 99), botRating("nit", Math.max(...Object.keys(BOT_RATINGS)))); assert.ok(botRating("fit", 1) > 1000)
 })
-test("an official event lists bots and account holders, once each and only if they played", () => {
+test("an official event lists bots and people, once each and only if they played", () => {
   const t = { id: "x", seed: "rated", format: "short", stack: 200, bb: 2, bots: BOTS, imps: 2, official: true }, seat = (name, uid, at) => ({ name, pid: uid || name, ...(uid ? { uid } : {}), from: 0, at })
   const slots = { 0: seat("Ann", "a", 5), 1: seat("Ann", "a", 2), 2: seat("Guest", null, 1), 3: seat("Gone", "g", 1) }, logs = {}, cache = {}; let res
   while (!(res = compute(t, slots, logs, cache)).done) for (const x of res.current.tables) if (x.run.waiting) (logs[x.key] ||= {})[x.run.waiting.key] = x.run.waiting.id === 3 ? "A" : "c"
   const e = ratedEvent(t, slots, res), people = e.rows.filter((r) => r.user)
-  assert.deepEqual(people.map((r) => [r.user, r.place]), [["ann", res.standings.find((r) => r.id === 1).place]]); assert.equal(e.rows.filter((r) => r.bot).length, 14)
-  assert.equal(ratings([e])[0].log[0].met, 14); assert.equal(ratedEvent({ ...t, official: false }, slots, res), null); assert.equal(ratedEvent(t, slots, { ...res, done: false }), null)
+  const place = (id) => res.standings.find((r) => r.id === id).place
+  assert.deepEqual(people.map((r) => [r.user, r.place]).sort(), [["ann", place(1)], [guestKey("Guest", "Guest"), place(2)]]); assert.equal(e.rows.filter((r) => r.bot).length, 14)
+  assert.equal(ratings([e])[0].log[0].met, 15); assert.equal(ratedEvent({ ...t, official: false }, slots, res), null); assert.equal(ratedEvent(t, slots, { ...res, done: false }), null)
+})
+test("a guest's rating belongs to the name and the browser, and moves to an account only by a link", () => {
+  const key = guestKey("p1", "Ann"); assert.ok(isGuest(key) && !isGuest("ann")); assert.equal(key, guestKey("p1", " ann "))
+  assert.equal(new Set([key, guestKey("p2", "Ann"), guestKey("p1", "Bob"), "ann"]).size, 4)
+  const as = (i, user, place) => { const e = event(i, { x: place }); return { ...e, rows: e.rows.map((r) => (r.user ? { ...r, user, name: "Ann" } : r)) } }
+  const events = [as(1, key, 1), as(2, "ann", 12)], apart = ratings(events, undefined, {}), joined = ratings(events, undefined, { [key]: "ann" })
+  assert.deepEqual(apart.map((p) => [p.user, p.guest, p.log.length]), [[key, true, 1], ["ann", false, 1]])
+  assert.deepEqual(joined.map((p) => [p.user, p.guest, p.log.length]), [["ann", false, 2]]); assert.equal(joined[0].log[0].to, apart[0].r)
 })
 test("the recorded events make sense", () => {
   for (const e of RATED) { assert.ok(e.at && e.of >= e.rows.length); for (const r of e.rows) assert.ok((r.bot || r.user) && r.place >= 1 && r.place <= e.of && r.n > 0) }

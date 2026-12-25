@@ -7,9 +7,10 @@
 import { userKey } from "./stats.js"
 import { playedEnough } from "./masterpoints.js"
 import { BOT_RATINGS } from "./bot-ratings.data.js"
+import { LINKED } from "../rating-links.data.js"
 
 export const RATING = {
-  start: 1500,      // a new player, level with the Balanced bot
+  start: 1500,      // a new player, level with the Balanced bot of version 5
   spread: 200,      // how unsure we are of a new player: two in three are taken to be within this many points of `start`
   perDay: 23,       // what a day adds to the square of that, because people change. 40 grows to about 100 in a year away
   standard: 12,     // the orbits in a standard tournament. A longer one shows more, a shorter one less
@@ -27,15 +28,26 @@ export function botRating(type, version = 1) {
   return BOT_RATINGS[v][type] ?? BOT_RATINGS[v].balanced
 }
 
-// What an official tournament adds to src/ratings.data.js: who finished where. People without an account and those a bot
-// mostly played for are left out. An account with several seats counts with the one it took first.
+// Someone without an account is told apart by their name and the browser they play in, so typing another player's name
+// doesn't reach that player's rating. The key can't be mistaken for a username, which has no colon in it.
+export function guestKey(pid, name) {
+  let a = 0xdeadbeef, b = 0x41c6ce57 // cyrb53, a short hash. It isn't secret: seats can be read by anyone.
+  for (const ch of `${pid}|${userKey(name)}`) { const c = ch.codePointAt(0); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677) }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909)
+  return "guest:" + (4294967296 * (2097151 & b) + (a >>> 0)).toString(36)
+}
+export const isGuest = (user) => user.startsWith("guest:")
+
+// What an official tournament adds to src/ratings.data.js: who finished where. Those a bot mostly played for are
+// left out. Someone with several seats counts with the one they took first.
 export function ratedEvent(t, slots, res) {
   if (!res?.done || !t.official) return null
   const rows = [], first = new Map()
-  for (const [id, s] of Object.entries(slots)) if (s.uid && (!first.has(s.uid) || (s.at || 0) < first.get(s.uid).at)) first.set(s.uid, { id: +id, at: s.at || 0 })
+  for (const [id, s] of Object.entries(slots)) { const who = s.uid || s.pid; if (!first.has(who) || (s.at || 0) < first.get(who).at) first.set(who, { id: +id, at: s.at || 0 }) }
   for (const r of res.standings) {
     if (!r.human) rows.push({ bot: r.type, place: r.place, n: r.n })
-    else if (first.get(slots[r.id]?.uid)?.id === r.id && playedEnough(res, r.id)) rows.push({ user: userKey(r.name), name: r.name, place: r.place, n: r.n })
+    const s = slots[r.id]
+    if (r.human && s && first.get(s.uid || s.pid).id === r.id && playedEnough(res, r.id)) rows.push({ user: s.uid ? userKey(r.name) : guestKey(s.pid, r.name), name: r.name, place: r.place, n: r.n })
   }
   return { id: t.id, name: t.name, at: t.startAt, bots: t.bots || 1, of: res.standings.length, rows }
 }
@@ -55,18 +67,20 @@ export function rate(me, opps) {
 
 // Everyone's rating from the recorded events, best first. They are worked out from the start each time, so any number
 // above can be changed later. now: when the range is asked for, since it widens while a player is away.
-export function ratings(events, now) {
+// links: guests who have an account now, as { guest key: username }.
+export function ratings(events, now, links = LINKED) {
   const by = new Map(), drift = (p, at) => Math.min(RATING.spread, Math.sqrt(p.dev ** 2 + RATING.perDay * Math.max(0, at - p.at) / 864e5))
   for (const e of [...new Map(events.map((x) => [x.id, x])).values()].sort((a, b) => a.at - b.at)) {
     const field = e.rows.map((x) => {
       if (x.bot) return { ...x, r: botRating(x.bot, e.bots), dev: 0 }
+      x = { ...x, user: links[x.user] || x.user }
       const p = by.get(x.user); return { ...x, r: p?.r ?? RATING.start, dev: p ? drift(p, e.at) : RATING.spread }
     })
     // Everyone is rated against what the others were rated before the event.
     for (const me of field.filter((x) => x.user)) {
       const opps = field.filter((x) => x !== me).map((x) => ({ r: x.r, dev: x.dev, won: x.place > me.place ? 1 : x.place < me.place ? 0 : .5, k: Math.sqrt(Math.min(x.n, me.n) / RATING.standard) }))
       const next = rate(me, opps), old = by.get(me.user)
-      by.set(me.user, { user: me.user, name: me.name, r: next.r, dev: next.dev, at: e.at, log: [...(old?.log || []), { id: e.id, name: e.name, at: e.at, place: me.place, of: e.of, met: opps.length, expected: next.expected, actual: next.actual, from: me.r, to: next.r }] })
+      by.set(me.user, { user: me.user, name: me.name, guest: isGuest(me.user), r: next.r, dev: next.dev, at: e.at, log: [...(old?.log || []), { id: e.id, name: e.name, at: e.at, place: me.place, of: e.of, met: opps.length, expected: next.expected, actual: next.actual, from: me.r, to: next.r }] })
     }
   }
   return [...by.values()].map((p) => { const dev = drift(p, now ?? p.at), range = SURE * dev; return { ...p, dev, range, provisional: range > RATING.settled } }).sort((a, b) => b.r - a.r || (a.user < b.user ? -1 : 1))

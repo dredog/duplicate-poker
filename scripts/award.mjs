@@ -9,7 +9,7 @@ import { compute } from "../src/engine/tournament.js"
 import { userKey } from "../src/engine/stats.js"
 import { savedResult } from "../src/engine/result.js"
 import { eventAwards } from "../src/engine/masterpoints.js"
-import { ratedEvent, ratings } from "../src/engine/ratings.js"
+import { ratedEvent, ratings, isGuest } from "../src/engine/ratings.js"
 
 const stop = (why) => { console.error(why); process.exit(1) }
 const id = process.argv[2], listed = official(), found = listed.find((x) => x.id === id)
@@ -42,7 +42,7 @@ if (!kept) console.log("Note: no result was saved when it ended, so there was no
 
 const { people, rows } = eventAwards(t, slots, res)
 const rated = ratedEvent(t, slots, res), uidOf = Object.fromEntries(Object.values(slots).map((s) => [userKey(s.name), s.uid]))
-for (const r of [...rows, ...rated.rows.filter((x) => x.user).map((x) => ({ ...x, uid: uidOf[x.user] }))]) {
+for (const r of [...rows, ...rated.rows.filter((x) => x.user && !isGuest(x.user)).map((x) => ({ ...x, uid: uidOf[x.user] }))]) {
   const owner = await read(`names/${encodeURIComponent(r.user)}`)
   if (fields(owner?.fields).uid !== r.uid) stop(`${r.name} (place ${r.place}) played under a username their account doesn't own. Nothing was recorded.`)
 }
@@ -56,4 +56,4 @@ if (!placed) save("../src/ratings.data.js", "RATED", [...RATED, rated])
 console.log(`${t.name}: ${people} of ${entry.of} players weren't bots.`)
 for (const r of rows) console.log(`  ${r.place}. ${r.name}  ${r.mp.toFixed(2)}`)
 if (!rows.length) console.log("  Nobody with an account finished in a paid place.")
-for (const p of ratings([...RATED.filter((e) => e.id !== id), rated])) { const x = p.log.find((l) => l.id === id); if (x) console.log(`  ${p.name}: rating ${Math.round(x.from)} to ${Math.round(x.to)}`) }
+for (const p of ratings([...RATED.filter((e) => e.id !== id), rated])) { const x = p.log.find((l) => l.id === id); if (x) console.log(`  ${p.name}${p.guest ? ` (no account, ${p.user})` : ""}: rating ${Math.round(x.from)} to ${Math.round(x.to)}`) }
