@@ -14,8 +14,8 @@ export const TYPES = {
   station: T("Calling Station", "Calls far too much on every street. Seldom bluffs or raises.", "Value bet more often and bigger. Don't bluff it.", { open: .75, limp: .4, call: 2.1, three: .3, bet: .6, bluff: .15, raise: .25, loose: .15 }),
   nit: T("Nit", "Enters few pots, re-raises only premium hands and gives up to pressure.", "Take its blinds and small pots. Get out when it bets big.", { open: .55, call: .5, three: .45, bluff: .3, raise: .7, loose: -.09, thin: -.05 }),
   maniac: T("Maniac", "Opens, re-raises, bluffs and value bets far more than the charts do.", "Call lighter with medium hands and be ready for large pots.", { open: 1.7, call: 1.25, three: 2.4, bet: 1.35, bluff: 2.3, raise: 2, loose: .03, thin: .1 }),
-  lag: T("Loose Aggressive", "Plays more hands than the charts and bets and re-raises often, but keeps its hand selection.", "Call down lighter, re-raise your best hands and don't try to bluff it back.", { open: 1.25, call: 1.1, three: 1.6, bet: 1.2, bluff: 1.5, raise: 1.4, loose: .01, thin: .04 }),
-  tag: T("Tight Aggressive", "Picks fewer hands than the charts and keeps the pressure on with them.", "Respect its range. It rarely gives up cheaply.", { open: .8, call: .75, three: 1.1, bet: 1.2, bluff: 1.1, raise: 1.1, loose: -.02 }),
+  lag: T("LAG", "Loose aggressive. Plays more hands than the charts and bets and re-raises often, but keeps its hand selection.", "Call down lighter, re-raise your best hands and don't try to bluff it back.", { open: 1.25, call: 1.1, three: 1.6, bet: 1.2, bluff: 1.5, raise: 1.4, loose: .01, thin: .04 }),
+  tag: T("TAG", "Tight aggressive. Picks fewer hands than the charts and keeps the pressure on with them.", "Respect its range. It rarely gives up cheaply.", { open: .8, call: .75, three: 1.1, bet: 1.2, bluff: 1.1, raise: 1.1, loose: -.02 }),
   limper: T("Limper", "Often just calls the big blind first in, then plays passively.", "Raise its limps. Believe its bets.", { limp: .75, call: 1.5, three: .4, bet: .6, bluff: .25, raise: .4, loose: .04 }),
   trapper: T("Trapper", "Checks and calls with its best hands, then raises late.", "A check isn't weakness. A late raise is strength.", { trap: .75 }),
   rarely: T("Rarely Bluffs", "Bluffs too little, above all on the river.", "Fold medium hands to its big bets.", { bluff: .3, riverBluff: .1 }),
@@ -30,7 +30,8 @@ const HIDDEN = {
   fit: T("Fit or Fold", "Sees many flops, then continues only with a pair or a real draw.", "One flop bet wins often. If it stays, it has something.", { call: 1.8, three: .5, bluff: .3, bet: .8, fit: 1 }),
 }
 export const typeOf = (k) => TYPES[k] || HIDDEN[k] || TYPES.balanced
-export const typeName = (k) => (TYPES[k] || HIDDEN[k])?.name || k
+// `saved` is the name kept with an old result, for a type that no longer exists.
+export const typeName = (k, saved) => (TYPES[k] || HIDDEN[k])?.name || saved || k
 // How often a random draw picks each type. The order matters for replaying old draws.
 const WEIGHTS = {
   1: { balanced: 34, station: 15, nit: 13, maniac: 13, tag: 8, fit: 6, limper: 5, trapper: 3, rarely: 3, shover: 2 },

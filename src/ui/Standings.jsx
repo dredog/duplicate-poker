@@ -22,7 +22,7 @@ export default function Standings({ rows, me, cuts = [], reveal, caption, awards
     <tbody>{rows.flatMap((r, i) => [
       <tr key={r.id} className={(r.id === me ? "me " : "") + (i >= first ? "below" : "")}>
         <td>{r.place}</td>
-        <td className="l">{r.id === me ? "You" : r.name}{r.human ? <PersonTag name={r.name} /> : reveal ? <em className="tag">{r.typeName || typeName(r.type)}</em> : null}</td>
+        <td className="l">{r.id === me ? "You" : r.name}{r.human ? <PersonTag name={r.name} /> : reveal ? <em className="tag">{typeName(r.type, r.typeName)}</em> : null}</td>
         <td><b>{r.n ? pct(r.pct) : "–"}</b></td>
         {imps && <Imps r={r} show={r.n > 0} />}
         <td className={tone(r.diff)}>{r.n ? <>{signed(r.diff, 1)}<span className="unit"> bb</span></> : "–"}</td>{stats && <td title={`${stats[r.id]?.hands || 0} hands`}>{styleText(stats[r.id])}</td>}{mp && <td>{mp[r.id]?.toFixed(2)}</td>}
