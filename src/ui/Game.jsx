@@ -16,10 +16,10 @@ const why = (e) => e.message || e.code || "no connection"
 // One stand-alone game: its front page, the table, and how each orbit compared.
 const keyOf = (pid) => pid.replace(/[^\w-]/g, "_")
 export default function Game({ t, store, who, setName, onExit, onProgress, onAccount }) {
-  const [data, setData] = useState(null), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [view, setView] = useState({ v: "home" }), [round, setRound] = useState(0), [taken, setTaken] = useState(false)
+  const [data, setData] = useState(null), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [view, setView] = useState({ v: "home" }), [round, setRound] = useState(0), [taken, setTaken] = useState(false), [lost, setLost] = useState(false)
   // A seat taken before signing in is still this player's, so look for any of their ids.
   const keys = who.pids.map(keyOf), me = keys.find((k) => data?.slots[k]) || keyOf(who.pid)
-  useEffect(() => store.watch(t.id, setData, () => setErr("The connection was lost. Close this page and open it again.")), [t.id, store])
+  useEffect(() => store.watch(t.id, (d) => { setLost(false); setData(d) }, () => setLost(true)), [t.id, store])
 
   // Actions not yet on the server. Each log holds the whole orbit so far, so sending the newest one is enough.
   const mine = useRef({}), sending = useRef(false), alive = useRef(true), [unsaved, setUnsaved] = useState(false)
@@ -55,7 +55,7 @@ export default function Game({ t, store, who, setName, onExit, onProgress, onAcc
   const scored = my?.scores.filter(Boolean).length
   useEffect(() => { if (my?.ended) saveStats(gameStats(t, my, Date.now())) }, [my?.ended, scored]) // eslint-disable-line
 
-  if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || "Loading…"}</p></Page>
+  if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || (lost ? "The game can't be reached yet. Still trying." : "Loading…")}</p></Page>
   const warn = (err || unsaved) && <div className="banner bad" role="alert">{unsaved ? "Your last actions aren't saved yet. Still trying, so keep this page open." : err}</div>
   const home = () => { setView({ v: "home" }); scrollTo(0, 0) }, play = () => { setErr(""); setView({ v: "play", o: my?.ended || 0 }) }
   const start = async () => {
