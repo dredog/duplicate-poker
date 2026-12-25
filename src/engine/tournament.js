@@ -5,8 +5,8 @@ import { rngFrom, shuffle } from "./cards.js"
 import { createOrbit, startHand, act } from "./orbit.js"
 import { decide } from "./bots.js"
 import { drawTypes, BOT_NAMES, BOTS, STANDIN } from "./profiles.js"
-import { crossImps, impPlaces, MISSED_IMPS } from "./imps.js"
-export { BOTS }
+import { crossImps, impPlaces, impsOf, IMPS, MISSED_IMPS } from "./imps.js"
+export { BOTS, IMPS }
 
 // Chips. New events carry bb: 2 for blinds of 1 and 2, with 200 chips as a full 100 bb stack. Events without
 // it were played with 5 and 10, and keep them so that their hands and results stay the same.
@@ -29,7 +29,7 @@ export const maxMps = (f) => f.stages.flatMap((s) => Array(s.orbits).fill(s.tabl
 // Late entry: a newcomer takes over a bot's seat at the next orbit break. Change the two numbers to change the rule.
 export const LATE = { lastOrbit: 2, missedPct: 0.4 }
 
-// t: { id, seed, format, stack, bb, bots }. `bots` is the bot version, see profiles.js.  Every seat starts as a bot; people take seats over.
+// t: { id, seed, format, stack, bb, bots, imps }. `imps` is the IMP scale, see imps.js. `bots` is the bot version, see profiles.js.  Every seat starts as a bot; people take seats over.
 export function botField(t) {
   const n = FORMATS[t.format].size, r = rngFrom("field|" + t.seed), names = shuffle(BOT_NAMES.slice(), r), types = drawTypes(n, r, t.bots || 1)
   return Array.from({ length: n }, (_, i) => ({ name: names[i % names.length], type: types[i] }))
@@ -73,11 +73,11 @@ export function runTable(spec, acts, startAuto) {
   return { st, auto, outs, done: true }
 }
 
-export function scoreSeat(chips, bb) { // one seat, one entry per table
+export function scoreSeat(chips, bb, scale = IMPS) { // one seat, one entry per table
   return chips.map((c, i) => {
     const others = chips.filter((_, j) => j !== i)
     const beat = others.filter((o) => c > o).length, tied = others.filter((o) => c === o).length
-    return { beat, tied, of: others.length, pct: (beat + tied / 2) / others.length, diff: (c - others.reduce((a, b) => a + b, 0) / others.length) / bb, imps: crossImps(c, others, bb) }
+    return { beat, tied, of: others.length, pct: (beat + tied / 2) / others.length, diff: (c - others.reduce((a, b) => a + b, 0) / others.length) / bb, imps: crossImps(c, others, bb, scale) }
   })
 }
 
@@ -113,7 +113,7 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
       // Score each seat across the tables.
       cur.score = {}
       plan.forEach((row, s) => {
-        const chips = runs.map((r) => r.st.chips[s]), sc = scoreSeat(chips, bbOf(t))
+        const chips = runs.map((r) => r.st.chips[s]), sc = scoreSeat(chips, bbOf(t), impsOf(t))
         row.forEach((id, k) => {
           const p = players[id], missed = p.human && p.from > g
           const x = { ...sc[k], seat: s, table: k, chips: chips[k], missed }

@@ -2,7 +2,7 @@ import { useState } from "react"
 import { TYPES } from "../engine/profiles.js"
 import { CHARTS2 as CHARTS } from "../engine/charts.tournament.js"
 import { LATE } from "../engine/tournament.js"
-import { IMP_FROM, MISSED_IMPS } from "../engine/imps.js"
+import { IMP_OVER, IMP_TOP, MISSED_IMPS } from "../engine/imps.js"
 import { Page, pct, impText } from "./bits.jsx"
 const R = "AKQJT98765432", SEATS = ["UTG+1", "LJ", "HJ", "CO", "BTN", "SB", "BB"]
 const name = (i) => { const a = Math.floor(i / 13), b = i % 13; return a === b ? R[a] + R[a] : b > a ? R[a] + R[b] + "s" : R[b] + R[a] + "o" }
@@ -23,10 +23,10 @@ function Charts() {
     <p className="note">These are the Luckless Poker charts, with ante, checked against published tournament charts. The 10 bb charts are from PokerCoaching, except how the small blind splits its hands between all in and calling. That split, the wider big blind calls against the small blind at 40 bb and the raises against a small blind limp are ours, set to match how often solvers do it. The bots read them before the flop and adjust for limpers, callers and bigger raises.</p>
   </>
 }
-const HALF = IMP_FROM.length / 2
-const ImpTable = () => <table className="imp-table"><thead><tr><th className="l">Ahead by at least</th><th>IMPs</th><th className="l">Ahead by at least</th><th>IMPs</th></tr></thead>
-  <tbody>{Array.from({ length: HALF }, (_, i) => <tr key={i}>{[i + 1, i + 1 + HALF].map((n) => [<td key={n} className="l">{IMP_FROM[n - 1]} bb</td>, <td key={n + "i"}><b>{n}</b></td>])}</tr>)}</tbody>
-  <caption>Behind by the same amount loses as many. Less than {IMP_FROM[0]} bb is 0, and {IMP_FROM.length} IMPs is the most one comparison can be worth.</caption></table>
+const LEADS = [...IMP_OVER.map((x) => `over ${x} bb`), `${IMP_TOP} bb or more`], HALF = LEADS.length / 2
+const ImpTable = () => <table className="imp-table"><thead><tr><th className="l">Ahead by</th><th>IMPs</th><th className="l">Ahead by</th><th>IMPs</th></tr></thead>
+  <tbody>{Array.from({ length: HALF }, (_, i) => <tr key={i}>{[i + 1, i + 1 + HALF].map((n) => [<td key={n} className="l">{LEADS[n - 1]}</td>, <td key={n + "i"}><b>{n}</b></td>])}</tr>)}</tbody>
+  <caption>Behind by the same amount loses as many. {IMP_OVER[0]} bb or less is 0, and {LEADS.length} IMPs is the most one comparison can be worth. Events set up before this scale was added keep the earlier 16-step one.</caption></table>
 const D = ({ t, children, open }) => <details open={open}><summary>{t}</summary><div>{children}</div></details>
 export default function Definitions({ onBack }) {
   return <Page wide onBack={onBack}><h2>How it works</h2>
