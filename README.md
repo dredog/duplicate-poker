@@ -20,7 +20,8 @@ your stack is compared with the players who sat in your seat, with your cards, a
 - **IMPs** are a second score, shown beside matchpoints with the place they would give. They never decide places, cuts or masterpoints. Each comparison in your seat becomes 0 to 24 International Match Points (over 1 bb is 1, 100 bb is 16, 200 bb or more is 24), the average is your orbit score, and orbits add up. The scale is in `src/engine/imps.js`.
 - Bots fill every seat nobody takes.
 - **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores 40% and −1 IMP for each orbit missed. The numbers are `LATE` in `src/engine/tournament.js` and `MISSED_IMPS` in `src/engine/imps.js`.
-- **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit a weaker stand-in bot takes over until you come back.
+- **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit a weaker stand-in bot takes over, and the table is told. Press "I'm back next orbit" to play again from the next orbit.
+- **Switching apps:** a phone cuts the connection when the page is in the background. On return the page reconnects at once (`src/store/wake.js`), and if the table played on without you it goes straight to the current hand.
 
 ## Stand-alone games
 
@@ -36,6 +37,8 @@ An invite-only game opens from its link or its six-character code; it is unliste
 ## Player stats
 
 VPIP, PFR, 3-bet, aggression and the rest are counted after every orbit and saved under the player's username, with no password.
+
+During a tournament, tapping your place above the table opens the overall standings with everyone's VPIP and PFR in that event, bots included. They count scored orbits only, and leave out hands a bot or the clock played for a person.
 Two people using the same name share one set of stats. Hands where the clock or the autopilot acted for the player are left out.
 After 100 hands a player is tagged with the player type they play most like. `npm run types` measures the bots with the same stats, which is
 where the cut-offs in `playerType` come from, so run it again after changing the bots.
