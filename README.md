@@ -15,11 +15,11 @@ your stack is compared with the players who sat in your seat, with your cards, a
 - Changing the format of a listed tournament? Give its line in `src/schedule.js` a new `rev`, so moves from pages opened earlier are kept apart.
 - Every table in a stage has the same number of players. The size changes only between stages.
 - Stacks reset every orbit and carry from board to board inside it. Blinds are 1 and 2, plus a 2 big blind ante, and a full stack is 200. Events saved without a `bb` field were played with 5, 10 and 1,000 and keep those chips.
-- **Matchpoints (MP)** are what an orbit earns: 1 for each player in your seat you beat, ½ for each tie. Every orbit result is shown in MP.
-- **Overall score** is a percentage: your share of the possible MP in each orbit, averaged over all orbits, earlier stages included, so every orbit counts the same. Ties go to "vs field", your big blinds won against the average of the others in your seat.
-- **IMPs** are a second score, shown beside matchpoints with the place they would give. They never decide places, cuts or masterpoints. Each comparison in your seat becomes 0 to 24 International Match Points (over 1 bb is 1, 100 bb is 16, 200 bb or more is 24), the average is your orbit score, and orbits add up. The scale is in `src/engine/imps.js`.
+- **IMPs** decide places, cuts and masterpoints. Each comparison in your seat becomes 0 to 24 International Match Points (over 1 bb is 1, 100 bb is 16, 200 bb or more is 24), the average is your orbit score, and orbits add up, earlier stages included. The scale is in `src/engine/imps.js`.
+- **Matchpoints (MP)** are a second score: 1 for each player in your seat you beat, ½ for each tie. Overall they are a percentage, your share of the possible MP in each orbit averaged over all orbits. They split ties in IMPs, and after them "vs field", your big blinds won against the average of the others in your seat.
+- Events saved without an `imps` field were decided by matchpoints on an earlier 16-step IMP scale, and still are.
 - Bots fill every seat nobody takes.
-- **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores 40% and −1 IMP for each orbit missed. The numbers are `LATE` in `src/engine/tournament.js` and `MISSED_IMPS` in `src/engine/imps.js`.
+- **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores −1 IMP and 40% of the possible MP for each orbit missed. The numbers are `LATE` in `src/engine/tournament.js` and `MISSED_IMPS` in `src/engine/imps.js`.
 - **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit a weaker stand-in bot takes over, and the table is told. Press "I'm back next orbit" to play again from the next orbit.
 - **Switching apps:** a phone cuts the connection when the page is in the background. On return the page reconnects at once (`src/store/wake.js`), and if the table played on without you it goes straight to the current hand.
 
@@ -30,7 +30,7 @@ An invite-only game opens from its link or its six-character code; it is unliste
 
 - Each player sits alone with the same five bots, in the same seat with the same cards, and plays at any time. There is no clock.
 - Stacks reset every six deals. A deal count that doesn't divide by six ends with a shorter orbit, which counts in proportion to its deals.
-- Matchpoints compare you with everyone else who has played that orbit, so scores can move as more people play.
+- Scores compare you with everyone else who has played that orbit, so scores can move as more people play.
 - They are saved next to the tournaments in Firestore with `format: "game"`, with each player's log under the same key as their seat.
 - Every action is saved, the bots' included, and so are the bots' types. Changing the bots never alters hands already played.
 
@@ -97,7 +97,7 @@ is for friendly games, not for prizes.
 - `src/engine/bots.js` bot decisions: opening charts before the flop, estimated ranges and pot odds after it
 - `src/engine/profiles.js` player types and how often each is drawn
 - `src/engine/charts.data.js` the Luckless Poker charts, and `src/engine/charts.tournament.js` the changes made to them from published tournament charts
-- **Changing the IMP scale:** each event stores the scale it was set up with (`imps`), and one without it uses the first. Give a new scale a new number in `imps.js` and keep the old ones, or finished events show different IMPs.
+- **Changing the scoring:** each event stores the scoring it was set up with (`imps`, from `IMPS` in `imps.js`): the IMP scale and which score decides places. Give a change a new number and keep the old ones, or finished events get different results.
 - **Changing the bots:** each tournament stores the bot version it was set up with (`bots`). Give any change to types, charts or bot decisions a new version in `profiles.js` and keep the old behaviour for the old number, or unfinished tournaments change while people are playing them. New tournaments must be created with `bots: BOTS`.
 - `src/engine/tournament.js` formats, scoring, cuts, late entry
 - `src/engine/imps.js` the IMP scale

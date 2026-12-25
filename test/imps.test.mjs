@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { toImps, crossImps, impPlaces, IMP_OVER, IMPS, MISSED_IMPS } from "../src/engine/imps.js"
+import { toImps, crossImps, sharedPlaces, byScore, IMP_OVER, IMPS, MISSED_IMPS } from "../src/engine/imps.js"
 import { compute, scoreSeat, openSeats, wholeField, FORMATS } from "../src/engine/tournament.js"
 import { makeGame } from "../src/engine/games.js"
 import { packResult, savedResult } from "../src/engine/result.js"
@@ -16,8 +16,9 @@ test("the scale starts and ends where it should, and every number of IMPs can co
 test("events set up before the 24-step scale keep the first one", () => {
   for (const [bb, n] of [[1.9, 0], [2, 1], [5, 2], [99.9, 12], [100, 13], [150, 16], [700, 16]]) { assert.equal(toImps(bb, 1), n); assert.equal(toImps(-bb, 1), 0 - n) }
   const t = { id: "v", seed: "v", format: "standard", stack: 200, bb: 2, bots: 2 }, old = compute(t, {}, {}), now = compute({ ...t, imps: IMPS }, {}, {})
-  const by = (r, k) => r.standings.map((p) => [p.id, p.place, p.pct, p.diff, ...(k ? [p[k]] : [])])
-  assert.deepEqual(by(old), by(now)); assert.notDeepEqual(by(old, "imps"), by(now, "imps"))
+  assert.ok(old.standings.every((p) => p.main === "mp") && now.standings.every((p) => p.main === "imps"))
+  // The first stage is dealt the same way, so only the scale differs there.
+  const pcts = (r) => r.orbits[5].standings.map((p) => [p.id, p.pct, p.diff]).sort((a, b) => a[0] - b[0]); assert.deepEqual(pcts(old), pcts(now))
   for (const [r, v] of [[old, 1], [now, 2]]) { const o = r.orbits[0], chips = o.tables.map((x) => x.run.st.chips[0]); o.plan[0].forEach((id, k) => assert.equal(o.score[id].imps, scoreSeat(chips, 2, v)[k].imps)) }
   assert.equal(makeGame({ id: "ABCDEF", seed: "g", deals: 6, stack: 200 }).imps, IMPS)
 })
@@ -25,9 +26,9 @@ test("each comparison is converted first and averaged after", () => {
   assert.equal(crossImps(300, [200, 280], 2), (11 + 4) / 2)   // 50 bb and 10 bb ahead
   assert.deepEqual(scoreSeat([300, 200, 280], 2).map((s) => s.imps), [7.5, -10.5, 3])   // 11+4, -11-10, -4+10, halved
 })
-test("equal IMP totals share a place", () => assert.deepEqual(impPlaces([3, 7.5, 3, -1]), [2, 1, 2, 4]))
+test("equal IMP totals share a place", () => assert.deepEqual(sharedPlaces([3, 7.5, 3, -1]), [2, 1, 2, 4]))
 
-test("a tournament carries both scores, and IMPs never decide a place or a cut", () => {
+test("an event decided by matchpoints carries both scores, and IMPs don't decide a place or a cut", () => {
   for (const format of ["standard", "three"]) {
     const r = compute({ id: "i", seed: "imps", format, stack: 1000 }, {}, {}), by = r.standings
     for (const o of r.orbits) for (const row of o.plan) assert.ok(Math.abs(row.reduce((a, id) => a + o.score[id].imps, 0)) < 1e-9)
@@ -42,6 +43,29 @@ test("a tournament carries both scores, and IMPs never decide a place or a cut",
     assert.ok(by.some((p) => p.place !== p.impPlace))
     assert.deepEqual(savedResult({ result: { final: packResult(r) } }).rows.map((x) => [x.imps, x.impPlace]), by.map((p) => [p.imps, p.impPlace]))
   }
+})
+test("in new events IMPs decide places and cuts, and matchpoints split ties", () => {
+  let moved = 0
+  for (const format of ["standard", "three", "open"]) for (const seed of ["i1", "i2", "i3"]) {
+    const t = { id: "n", seed, format, stack: 200, bb: 2, bots: 2, imps: IMPS }, r = compute(t, {}, {}), rows = r.standings, F = FORMATS[format]
+    let from = 0
+    for (const at of [...F.stages.slice(1).map((s) => s.tables * s.seats).reverse(), F.size]) {
+      const g = rows.slice(from, at)
+      g.forEach((p, i) => {
+        assert.equal(p.place, from + i + 1); assert.equal(p.pctPlace, from + 1 + g.filter((q) => q.pct > p.pct + 1e-9).length)
+        if (i) { const q = g[i - 1]; assert.ok(q.imps > p.imps + 1e-9 || (Math.abs(q.imps - p.imps) < 1e-9 && q.pct >= p.pct - 1e-9)) }
+      })
+      from = at
+    }
+    // Whoever is in the next stage had the best IMPs when the cut was made.
+    if (F.stages.length > 1) { const o = r.orbits[F.stages[0].orbits - 1], keep = F.stages[1].tables * F.stages[1].seats; assert.deepEqual(new Set(r.orbits[F.stages[0].orbits].plan.flat()), new Set(o.standings.slice(0, keep).map((p) => p.id))) }
+    moved += rows.some((p) => p.pctPlace !== p.place)
+    for (const p of r.players) assert.ok(Math.abs(p.imps - p.impOrbits.reduce((a, x) => a + x, 0)) < 1e-9)
+    const kept = savedResult({ result: { final: packResult(r) } }).rows; assert.ok(kept.every((x, i) => x.main === "imps" && x.imps === rows[i].imps && x.pctPlace === rows[i].pctPlace && x.impOrbits.length === rows[i].n))
+  }
+  assert.ok(moved > 6)
+  const p = (imps, pct, diff) => ({ imps, pct, diff })
+  assert.ok(byScore("imps")(p(2, .4, 0), p(1, .9, 50)) < 0); assert.ok(byScore("imps")(p(1, .4, 9), p(1, .5, 0)) > 0); assert.ok(byScore("imps")(p(1, .5, 9), p(1, .5, 0)) < 0); assert.ok(byScore("mp")(p(9, .4, 9), p(1, .5, 0)) > 0)
 })
 test("a missed orbit costs the same IMPs whatever the cards did, and places during play cover everyone", () => {
   const t = { id: "m", seed: "missed", format: "standard", stack: 1000 }, id = openSeats(t, {})[0]

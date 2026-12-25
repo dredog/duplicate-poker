@@ -75,7 +75,7 @@ export default function App() {
   const finish = useCallback((t, r, me) => {
     const mine = r.standings.find((x) => x.id === me); if (!mine) return
     const h = box.get("dp.history", []); if (h.some((x) => x.id === t.id)) return
-    const next = [{ id: t.id, name: t.name || FORMATS[t.format].name + " vs bots", date: Date.now(), place: mine.place, of: r.players.length, pct: mine.pct }, ...h].slice(0, 100)
+    const next = [{ id: t.id, name: t.name || FORMATS[t.format].name + " vs bots", date: Date.now(), place: mine.place, of: r.players.length, pct: mine.pct, imps: mine.imps, main: mine.main }, ...h].slice(0, 100)
     box.set("dp.history", next); setHistory(next)
     if (!t.live) { box.del("dp.solo"); setSolo((s) => (s ? { ...s, over: true } : s)) }
   }, [])

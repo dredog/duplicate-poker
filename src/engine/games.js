@@ -5,7 +5,7 @@ import { rngFrom, shuffle } from "./cards.js"
 import { createOrbit, startHand, act } from "./orbit.js"
 import { drawTypes, BOT_NAMES, BOTS } from "./profiles.js"
 import { countHand, emptyStats, userKey } from "./stats.js"
-import { impPlaces, impsOf, IMPS } from "./imps.js"
+import { sharedPlaces, byScore, mainScore, impsOf, IMPS } from "./imps.js"
 import { scoreSeat, blinds, bbOf, BB } from "./tournament.js"
 
 export const GAME = "game", GAME_SEATS = 6, MIN_DEALS = 6, MAX_DEALS = 120
@@ -43,7 +43,7 @@ export const mergeLog = (stored = "", next = "") => (stored.startsWith(next) ? "
 
 // slots: { key: { name, pid, at } }   logs: { key: { o0: "...", o1: "..." } }   cache: any object kept between calls.
 export function scoreGame(t, slots, logs, cache = {}) {
-  const N = orbitCount(t)
+  const N = orbitCount(t), main = mainScore(t)
   const players = Object.entries(slots).map(([key, s]) => {
     const runs = [], mine = logs[key] || {}
     for (let o = 0; o < N && mine["o" + o]; o++) {
@@ -52,21 +52,21 @@ export function scoreGame(t, slots, logs, cache = {}) {
       runs.push(cache[ck].st); if (!cache[ck].st.done) break
     }
     const ended = runs.filter((st) => st.done).length
-    return { key, name: s.name, pid: s.pid, at: s.at || 0, runs, ended, played: runs.reduce((a, st) => a + (st.done ? st.spec.hands : st.results.length), 0), done: ended === N, scores: Array(N).fill(null), pct: null, diff: 0, imps: 0 }
+    return { key, name: s.name, pid: s.pid, at: s.at || 0, runs, ended, played: runs.reduce((a, st) => a + (st.done ? st.spec.hands : st.results.length), 0), done: ended === N, scores: Array(N).fill(null), pct: null, diff: 0, imps: 0, main }
   })
   for (let o = 0; o < N; o++) {
     const who = players.filter((p) => p.ended > o); if (who.length < 2) continue
     scoreSeat(who.map((p) => p.runs[o].chips[mySeatIn(p.runs[o])]), bbOf(t), impsOf(t)).forEach((s, i) => { who[i].scores[o] = s })
   }
-  // An orbit counts in proportion to its deals, so a short last orbit counts for less.
+  // For matchpoints an orbit counts in proportion to its deals, so a short last orbit counts for less. IMPs add up.
   for (const p of players) {
     let sum = 0, w = 0
     p.scores.forEach((s, o) => { if (s) { const d = dealsInOrbit(t, o); sum += s.pct * d; w += d; p.diff += s.diff; p.imps += s.imps } })
     if (w) p.pct = sum / w
   }
-  const finished = players.filter((p) => p.done).sort((a, b) => Math.round(((b.pct ?? 0) - (a.pct ?? 0)) * 1e9) || b.diff - a.diff || a.at - b.at)
-  const byImps = impPlaces(finished.map((p) => p.imps))
-  finished.forEach((p, i) => { p.place = i + 1; p.impPlace = byImps[i] })
+  const finished = players.filter((p) => p.done).sort((a, b) => byScore(main)(a, b) || a.at - b.at)
+  const byImps = sharedPlaces(finished.map((p) => p.imps)), byPct = sharedPlaces(finished.map((p) => p.pct ?? 0))
+  finished.forEach((p, i) => { p.place = i + 1; p.impPlace = byImps[i]; p.pctPlace = byPct[i] })
   const playing = players.filter((p) => !p.done).sort((a, b) => b.played - a.played || a.at - b.at)
   return { orbits: N, players: [...finished, ...playing], finished: finished.length }
 }
