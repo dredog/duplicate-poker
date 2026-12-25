@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createOrbit, startHand, act } from "../engine/orbit.js"
-import { compute, wholeField, runTable, isBot, botAct, applyLogged, actKey, maxMps, FORMATS } from "../engine/tournament.js"
+import { compute, wholeField, runTable, isBot, botAct, applyLogged, actKey, maxMps, awayState, showsTypes, FORMATS } from "../engine/tournament.js"
 import { saveResult } from "../engine/result.js"
-import { statRecord } from "../engine/stats.js"
+import { statRecord, eventStats } from "../engine/stats.js"
 import { saveStats } from "../store/stats.js"
 import { AWARDS } from "../awards.data.js"
 import { eventAwards } from "../engine/masterpoints.js"
+import Rank, { StyleNote } from "./Rank.jsx"
 import Table, { BetControls } from "./Table.jsx"
 import Score from "./Score.jsx"
 import { LookBack } from "./Hands.jsx"
@@ -33,6 +34,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
     else run.current = { g, key, st: createOrbit(spec), auto: { ...orb.startAuto }, outs: {} }
   }, [orb, k, g])
   if (k >= 0 && run.current?.g !== g) { load(fresh.current && !res.orbits[g]); fresh.current = false }
+  const told = useRef({})
   const R = k >= 0 ? run.current : null, st = R?.st, mySeat = st ? st.spec.seats.findIndex((s) => s.id === me) : -1
   const acts = R ? data.logs[R.key] || {} : {}, turn = st && st.phase === "play" ? st.spec.seats[st.toAct] : null
   const mineNow = !!turn && turn.id === me && !isBot(turn, R.auto) && acts[actKey(st)] === undefined
@@ -68,6 +70,18 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   const wonIt = st?.phase === "handOver" && st.last.wins[mySeat] > 0
   useEffect(() => { if (wonIt) playChips() }, [wonIt])
 
+  // Caught up with the server after losing touch, for example in another app. If the table played on without me, go
+  // straight to where it is now, as a reload would, instead of playing out everything that was missed.
+  useEffect(() => {
+    if (!live || !(data.syncs > 1) || g >= res.g + (res.done ? 0 : 1)) return
+    const skip = () => { setAck(false); setFast(false); setErr("") }
+    const cur = res.current, there = cur?.tables[findTable(cur, me)]?.run, gone = (r, outs, auto) => !!r && ((r.outs[me] || 0) > outs || (!!r.auto[me] && !auto))
+    if (res.g > g + 1 || (res.g > g && (gone(there, 0, false)))) { skip(); fresh.current = true; run.current = null; setG(res.g); return }
+    if (R && gone(orb.tables[k].run, R.outs[me] || 0, false)) { skip(); load(true); redraw() }
+  }, [data.syncs]) // eslint-disable-line
+  const [cutOff, setCutOff] = useState(false)
+  useEffect(() => { if (!data.stale) return setCutOff(false); const i = setTimeout(() => setCutOff(true), 1500); return () => clearTimeout(i) }, [data.stale])
+
   // Shot clock. Each person's own page enforces it first; others step in only if that page is gone.
   const now = useNow(1000), since = useRef({ key: "", at: 0 }), seen = useRef({})
   const myKey = mineNow ? R.key + actKey(st) : ""
@@ -102,33 +116,39 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   // Whoever is here when it ends keeps the result with the tournament. Only the first one is stored.
   useEffect(() => { if (res.done) saveResult(store, t, res, dataRef.current.logs) }, [res.done]) // eslint-disable-line
 
-  const reveal = t.reveal || res.done
-  const away = !!res.auto[me] && slot && !(slot.back > res.g)
-  const awayBar = away && <div className="banner">You were away, so a stand-in bot is playing your seat. <button className="chip on" onClick={() => store.claim(t.id, me, { ...slot, back: res.g + 1 }).catch(() => setErr("Couldn't save that. Try again."))}>I'm back next orbit</button></div>
+  const reveal = showsTypes(t) || res.done
+  const away = awayState(t, res, data.slots, me)
+  const awayBar = away && <div className="banner" role="status">{away.back ? `You're back from orbit ${away.back + 1}. Until then a bot is playing your seat.`
+    : <>Your clock ran out twice, so a bot is playing your seat{away.can ? "." : " for the rest of this last orbit."} {away.can && <button className="chip on" onClick={() => store.claim(t.id, me, { ...slot, back: res.g + 1 }).catch(() => setErr("Couldn't save that. Try again."))}>I'm back next orbit</button>}</>}</div>
   const bar = <header className="bar"><button className="link inline" onClick={onExit}>← Leave</button><span>{t.name || F.name}</span></header>
+  const lostBar = cutOff && <div className="banner" role="status">Reconnecting…</div>
 
   if (ended) return <Final res={res} slots={data.slots} me={me} t={t} F={F} onExit={onExit} />
   const outAt = res.players[me]?.out
   if (outAt && g > 0 && !(orb && k >= 0)) return <Page wide onBack={onExit} back="Leave">
-    <h2>You finished {ord(outAt.place)} of {F.size}</h2><p className="sub">The final stage is still being played. This list updates by itself.</p><Standings rows={wholeField(res)} me={me} cuts={cutLines(F, res.stage)} /><LookBack orbits={res.orbits} me={me} reveal={reveal} /></Page>
+    <h2>You finished {ord(outAt.place)} of {F.size}</h2><p className="sub">The final stage is still being played. This list updates by itself.</p><Standings rows={wholeField(res)} me={me} reveal={reveal} cuts={cutLines(F, res.stage)} /><LookBack orbits={res.orbits} me={me} reveal={reveal} /></Page>
 
   if (!orb || k < 0) return <Page wide onBack={onExit} back="Leave">
-    <h2>{slot?.from > res.g ? `You're in from orbit ${slot.from + 1}` : "Waiting for the other tables"}</h2>{awayBar}
-    <Waiting res={res} me={me} /><Standings rows={wholeField(res)} me={me} cuts={cutLines(F, res.stage)} caption="Standings so far" /></Page>
+    <h2>{slot?.from > res.g ? `You're in from orbit ${slot.from + 1}` : "Waiting for the other tables"}</h2>{lostBar}{awayBar}
+    <Waiting res={res} me={me} /><Standings rows={wholeField(res)} me={me} cuts={cutLines(F, res.stage)} reveal={reveal} caption="Standings so far" /></Page>
 
   if (scored) {
     const o = res.orbits[g], lastOne = g === res.orbits.length - 1 && res.done, S = F.stages[o.stage], cutNow = o.orbit === S.orbits - 1 && F.stages[o.stage + 1]
-    return <Page wide>{awayBar}<Score orb={o} me={me} t={{ ...t, stack: t.stack || 1000 }} format={F} reveal={reveal} next={next} left={wait} nextLabel={lastOne ? "See the final result" : cutNow ? (res.players[me].out ? "See how it ends" : `Start stage ${o.stage + 2}`) : "Next orbit"} />
+    return <Page wide>{lostBar}{awayBar}<Score orb={o} me={me} t={{ ...t, stack: t.stack || 1000 }} format={F} reveal={reveal} next={next} left={wait} nextLabel={lastOne ? "See the final result" : cutNow ? (res.players[me].out ? "See how it ends" : `Start stage ${o.stage + 2}`) : "Next orbit"} />
       <button className="link" onClick={onExit}>← Leave and come back later</button></Page>
   }
-  if (st.done) return <Page wide onBack={onExit} back="Leave"><h2>Orbit done</h2>{awayBar}<p className="sub">You finished on {st.chips[mySeat]} chips. Scores come up when every table has played these boards.</p><Waiting res={res} me={me} /><LookBack orbits={res.orbits} me={me} reveal={reveal} /></Page>
+  if (st.done) return <Page wide onBack={onExit} back="Leave"><h2>Orbit done</h2>{lostBar}{awayBar}<p className="sub">You finished on {st.chips[mySeat]} chips. Scores come up when every table has played these boards.</p><Waiting res={res} me={me} /><LookBack orbits={res.orbits} me={me} reveal={reveal} /></Page>
 
   const S = F.stages[orb.stage], net = st.chips[mySeat] + (st.phase === "play" ? st.total[mySeat] : 0) - st.spec.stack, prev = g > 0 ? res.orbits[g - 1]?.standings.find((r) => r.id === me) : null
   const over = st.phase === "handOver", h = st.last
+  // Anyone at my table replaced by a bot during this orbit, told until the end of the board where I first see it.
+  const gone = st.spec.seats.filter((s) => s.human && s.id !== me && R.auto[s.id] && !orb.startAuto[s.id])
+  for (const s of gone) told.current[g + "|" + s.id] ??= st.hand
+  const news = gone.filter((s) => told.current[g + "|" + s.id] === st.hand).map((s) => s.name)
   return <div className="play">{bar}
     <div className="info"><span>{F.stages.length > 1 && `Stage ${orb.stage + 1} · `}Orbit {orb.orbit + 1}/{S.orbits} · Board {st.hand + 1}/{S.seats}</span><span>Table {k + 1}</span>
-      <span>This orbit <b className={tone(net)}>{signed(net)}</b></span>{prev && <span>{ord(prev.place)} · {pct(prev.pct)}</span>}</div>
-    {awayBar}{err && <div className="banner bad" role="alert">{err}</div>}
+      <span>This orbit <b className={tone(net)}>{signed(net)}</b></span>{prev && <Rank res={res} g={g} stage={orb.stage} F={F} me={me} mine={prev} reveal={reveal} turn={mineNow} left={left} />}</div>
+    {lostBar}{awayBar}{news.length > 0 && <div className="banner" role="status"><b>{news.join(" and ")}</b> ran out of time twice. A bot is playing {news.length > 1 ? "their seats" : "their seat"} now.</div>}{err && <div className="banner bad" role="alert">{err}</div>}
     <Table st={st} me={mySeat} auto={R.auto} reveal={reveal} />
     <div className="dock">
       {over ? <div className="result"><div><b>{h.winners.map((w) => (w === mySeat ? "You" : st.spec.seats[w].name)).join(" and ") || "Nobody"}</b> {h.winners.length > 1 ? "split" : h.winners[0] === mySeat ? "win" : "wins"} {h.pot}{h.showdown ? ` with ${article(h.names[h.winners[0]])}` : ""}</div>
@@ -145,12 +165,13 @@ const article = (n) => (["Pair", "Straight", "Flush", "Full House", "Straight Fl
 
 function Waiting({ res, me }) {
   if (!res.current) return null
-  return <ul className="same">{res.current.tables.map((x, i) => <li key={x.key}><span>Table {i + 1}<small>{x.spec.seats.filter((s) => s.human).map((s) => (s.id === me ? "You" : s.name)).join(", ") || "all bots"}</small></span>
+  return <ul className="same">{res.current.tables.map((x, i) => <li key={x.key}><span>Table {i + 1}<small>{x.spec.seats.filter((s) => s.human).map((s) => (s.id === me ? "You" : s.name) + (x.run.auto[s.id] ? " (bot playing)" : "")).join(", ") || "all bots"}</small></span>
     <span>{x.run.done ? "finished" : `board ${x.run.st.hand + 1} of ${x.spec.hands}`}</span><span>{x.run.done ? "✓" : `${x.run.waiting.id === me ? "your" : x.run.waiting.name + "'s"} turn`}</span></li>)}</ul>
 }
 
 function Final({ res, slots, me, t, F, onExit }) {
   const my = res.standings.find((r) => r.id === me), awards = useMemo(() => eventAwards(t, slots, res).rows, [t, slots, res]), won = awards.find((a) => a.id === me), most = maxMps(F)
+  const stats = useMemo(() => eventStats(res), [res])
   return <Page wide onBack={onExit} back="Back to the lobby">
     <div className="over">{t.name || F.name} · Final result</div>
     <h2>{my ? (my.place === 1 ? "You won the tournament" : `You finished ${ord(my.place)} of ${F.size}`) : `${res.standings[0].name} won`}</h2>
@@ -161,6 +182,7 @@ function Final({ res, slots, me, t, F, onExit }) {
     {won && <div className="where in">You earned <b>{won.mp.toFixed(2)} masterpoints</b>.{AWARDS.some((e) => e.id === t.id) ? "" : " They join your total once the result has been checked."}</div>}
     <LookBack orbits={res.orbits} me={me} reveal />
     {t.official && my && !slots[me]?.uid && <p className="note">Masterpoints go to players with an account. Sign in before you take a seat next time to earn them.</p>}
-    <Standings rows={res.standings} me={me} awards={awards} reveal cuts={cutLines(F, 0, true)} caption={F.stages.length > 1 ? "Players below a cut line keep the place they had when they missed it." : undefined} />
+    <Standings rows={res.standings} me={me} awards={awards} stats={stats} reveal cuts={cutLines(F, 0, true)} caption={F.stages.length > 1 ? "Players below a cut line keep the place they had when they missed it." : undefined} />
+    <StyleNote />
   </Page>
 }

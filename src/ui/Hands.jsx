@@ -48,8 +48,8 @@ export function HandSheet({ tables, first = 0, board, setBoard, seat: start, tit
   const total = tables[0].results.length, h0 = tables[0].results[board], n = h0.start.length
   const rows = tables.map((x, k) => ({ ...x, k, h: x.results[board] })).sort((a, b) => (b.k === first) - (a.k === first) || b.h.net[seat] - a.h.net[seat])
   const order = Array.from({ length: n }, (_, i) => (h0.btn + 1 + i) % n)
-  return <dialog className="hand" ref={box} aria-label={`${title}, board ${board + 1}`} onClose={() => setBoard(null)} onClick={(e) => { if (e.target === box.current) box.current.close() }}>
-    <div className="hand-in">
+  return <dialog className="sheet" ref={box} aria-label={`${title}, board ${board + 1}`} onClose={() => setBoard(null)} onClick={(e) => { if (e.target === box.current) box.current.close() }}>
+    <div className="sheet-in">
       <header><h2>{title}, board {board + 1}</h2><button className="b slate" onClick={() => box.current.close()}>Close{left != null ? ` (${left})` : ""}</button></header>
       <div className="runout"><button className="chip" disabled={!board} onClick={() => setBoard(board - 1)} aria-label="Previous board">←</button><MiniCards cs={h0.board} /><button className="chip" disabled={board + 1 >= total} onClick={() => setBoard(board + 1)} aria-label="Next board">→</button></div>
       <p className="note">Everyone's cards, the same at every table. Tap a seat to compare the players who held them.</p>

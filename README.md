@@ -21,7 +21,8 @@ your stack is compared with the players who sat in your seat, with your cards, a
 - **Looking back at hands:** tap a board on the orbit result, or under "Look back at every hand" on the final result, to see all the cards and what each table did with them. Only finished orbits can be opened, so nobody sees cards they could still have to play.
 - Bots fill every seat nobody takes.
 - **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores 40% and −1 IMP for each orbit missed. The numbers are `LATE` in `src/engine/tournament.js` and `MISSED_IMPS` in `src/engine/imps.js`.
-- **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit a weaker stand-in bot takes over until you come back.
+- **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit a weaker stand-in bot takes over, and the table is told. Press "I'm back next orbit" to play again from the next orbit.
+- **Switching apps:** a phone cuts the connection when the page is in the background. On return the page reconnects at once (`src/store/wake.js`), and if the table played on without you it goes straight to the current hand.
 
 ## Stand-alone games
 
@@ -37,6 +38,8 @@ An invite-only game opens from its link or its six-character code; it is unliste
 ## Player stats
 
 VPIP, PFR, 3-bet, aggression and the rest are counted after every orbit and saved under the player's username, with no password.
+
+During a tournament, tapping your place above the table opens the overall standings with everyone's VPIP and PFR in that event, bots included. They count scored orbits only, and leave out hands a bot or the clock played for a person.
 Two people using the same name share one set of stats. Hands where the clock or the autopilot acted for the player are left out.
 After 100 hands a player is tagged with the player type they play most like. `npm run types` measures the bots with the same stats, which is
 where the cut-offs in `playerType` come from, so run it again after changing the bots.

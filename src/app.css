@@ -53,7 +53,7 @@ details{border-top:1px solid var(--line);padding-top:10px}summary{cursor:pointer
 .seat{position:absolute;transform:translate(-50%,-50%);z-index:3;width:104px;text-align:center}.seat.active{z-index:5}
 .plate{position:relative;background:rgba(24,25,42,.94);border:2px solid var(--line);border-radius:10px;padding:4px 6px}
 .active .plate{border-color:var(--gold);box-shadow:0 0 14px rgba(241,196,15,.35)}
-.folded .plate{opacity:.42}.who{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mine .who,.hum{color:var(--gold)}
+.folded .plate{opacity:.55}.who{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mine .who,.hum{color:var(--gold)}
 .pos{font-size:13px;color:var(--dim);line-height:1.25}.pos small{font-size:12px}
 .btnchip{display:inline-block;margin-left:4px;background:var(--gold);color:#000;border-radius:50%;width:16px;height:16px;line-height:16px;font-size:11px;font-weight:800}
 .stack{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}.stack.low{color:#eab35a}
@@ -82,8 +82,6 @@ caption{text-align:left;color:var(--dim);font-size:14px;padding-bottom:4px}
 .scroll{overflow-x:auto}
 /* one board at every table */
 .tap{cursor:pointer}.tap:hover td{background:rgba(255,255,255,.05)}.open{background:none;border:0;padding:6px 0;color:var(--gold);font-weight:700}.open:after{content:" ›";color:var(--gold)}
-.hand{margin:auto;width:min(620px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 24px);background:#12161f;color:var(--ink);border:1px solid var(--line);border-radius:16px;overflow-y:auto}.hand::backdrop{background:rgba(0,0,0,.65)}
-.hand-in{padding:0 14px 18px;display:flex;flex-direction:column;gap:10px}.hand header{position:sticky;top:0;z-index:1;background:#12161f;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0 8px}.hand h2{font-size:21px;text-align:left}
 .runout{display:flex;justify-content:center;align-items:center;gap:12px}.runout .mini{font-size:20px;padding:4px 10px}.runout .chip{min-width:44px}
 .holes{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}.holes .chip{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px}.holes .chip .mini,.holes .chip .mini span{color:#16181f}.holes .chip .mini .r{color:#c0271a}
 .at-table{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.at-table.me{border-color:rgba(241,196,15,.5);background:rgba(241,196,15,.07)}.at-table .top{display:flex;justify-content:space-between;gap:10px}.at-table small{color:var(--dim);font-size:13px}.at-table .top small{display:block}.at-table details{border:0;padding-top:4px}.at-table summary{font-size:14px;color:var(--dim)}
@@ -100,6 +98,11 @@ caption{text-align:left;color:var(--dim);font-size:14px;padding-bottom:4px}
 @media(prefers-reduced-motion:no-preference){.plate{transition:border-color .2s,box-shadow .2s,opacity .2s}}
 .admin summary{display:flex;justify-content:space-between;gap:12px;align-items:center;list-style:none}.admin summary::-webkit-details-marker{display:none}.admin summary small{display:block;font-weight:400;color:var(--dim);font-size:13px}.admin h3{margin:8px 0 2px}.admin .stand{margin-top:10px}
 form{display:flex;flex-direction:column;gap:14px}
+/* overall standings, opened from my place above the table */
+.rank{background:rgba(241,196,15,.12);border:1px solid rgba(241,196,15,.45);border-radius:9px;color:var(--gold);font-size:14px;padding:5px 10px}
+.sheet{margin:auto;width:min(620px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 24px);background:#12161f;color:var(--ink);border:1px solid var(--line);border-radius:16px;overflow-y:auto}.sheet::backdrop{background:rgba(0,0,0,.65)}
+.sheet-in{padding:0 14px 18px;display:flex;flex-direction:column;gap:10px}.sheet header{position:sticky;top:0;z-index:1;background:#12161f;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0 8px}.sheet h2{font-size:21px;text-align:left}
+@media(max-width:560px){.full-stats .unit{display:none}}@media(max-width:420px){.full-stats{font-size:14px}.stand.full-stats td,.stand.full-stats th{padding:5px 2px}.full-stats th{font-size:12px}.full-stats .tag{white-space:normal}}
 /* player stats */
 .lookup{display:flex;flex-direction:row;gap:8px;align-items:flex-end}.lookup .field{flex:1}
 .stats{display:grid;gap:0}.stats>div{display:grid;grid-template-columns:1fr auto;gap:0 14px;padding:9px 4px;border-bottom:1px solid var(--line)}
@@ -116,3 +119,4 @@ form{display:flex;flex-direction:column;gap:14px}
 /* what are duplicate poker tournaments? */
 .link.what{color:var(--gold);text-decoration:underline;text-underline-offset:3px;margin-top:-10px}
 .about{display:flex;flex-direction:column;gap:14px}.about h3{font-size:20px;color:var(--gold);margin-top:10px}.about h4{font-size:16px}.about ol{padding-left:22px;display:grid;gap:8px}.about div>p{margin-top:6px}.about p .link{color:var(--gold);text-decoration:underline;padding:0}
+.pos .type{display:block;color:var(--dim);font-weight:400}.pos .type.standin{color:var(--gold)}
