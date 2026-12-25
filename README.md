@@ -44,10 +44,10 @@ Each tournament's counts are saved as played, not worked out again later, becaus
 
 ## Masterpoints
 
-Official tournaments (`src/schedule.js`) award masterpoints to players with an account. The rules are in `src/engine/masterpoints.js` and follow the American Contract Bridge League's club games.
+Official tournaments (`src/schedule.js`) award masterpoints to players with an account. The rules are in `src/engine/masterpoints.js` and the ranks are the American Contract Bridge League's.
 
-- First place earns 0.20 for every four players, up to 2.50. Places two to five earn 70%, 50%, 35% and 20% of that, and lower places earn first place divided by their place. The top 40% of the field are paid. `level: "special"` doubles an event.
-- A bot, or a player without an account, counts as a quarter of a player when the field is sized. Bots keep their places and earn nothing.
+- First place earns 1 for every person who plays. Each place down to 4th earns 70% of the place above it, and each one after that 85%. The top 40% of the field, bots included, are paid. `level: "special"` doubles an event.
+- Bots add nothing to the value; they keep their places and earn nothing. People without an account add to the value but can't earn any.
 - An account must play at least half of its orbits itself, and counts once however many seats it took.
 - **After each official tournament** run `npm run award -- <tournament id>` and commit `src/awards.data.js`. It works the result out again, compares it with the saved one and checks who owns each username.
 - Totals come from that file only. Pages can write to the database, so nothing there is added to a total. Until a tournament is recorded, its awards show as waiting to be confirmed.
