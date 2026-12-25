@@ -1,9 +1,10 @@
 // Shared storage on Firebase Firestore, used by the Vercel site.
 import { initializeApp } from "firebase/app"
 import { mergeLog } from "../engine/games.js"
-import { getFirestore, doc, collection, getDoc, getCountFromServer, setDoc, deleteDoc, onSnapshot, runTransaction, query, orderBy, limit, where, getDocs } from "firebase/firestore"
+import { getFirestore, doc, collection, getDoc, getCountFromServer, setDoc, deleteDoc, onSnapshot, runTransaction, query, orderBy, limit, where, getDocs, disableNetwork, enableNetwork } from "firebase/firestore"
 import { amend } from "../schedule.js"
 import { accounts } from "./account.js"
+import { keepAwake } from "./wake.js"
 export function firebaseStore(env) {
   const app = initializeApp({
     apiKey: env.VITE_FIREBASE_API_KEY, authDomain: env.VITE_FIREBASE_AUTH_DOMAIN, projectId: env.VITE_FIREBASE_PROJECT_ID,
@@ -11,6 +12,8 @@ export function firebaseStore(env) {
   })
   const auth = accounts(app), db = getFirestore(app)
   const change = (ref, f) => runTransaction(db, async (tx) => { const s = await tx.get(ref), next = f(s.exists() ? s.data() : {}); if (next) tx.set(ref, next); return !!next })
+  const behind = new Map() // for each open watch, whether it is behind the server
+  keepAwake({ restart: async () => { await disableNetwork(db); await enableNetwork(db) }, stale: () => [...behind.values()].some(Boolean) })
   const at = (id, k, i) => doc(db, "tourneys", id, k, String(i))
   return {
     kind: "firebase", live: true, uid: null, auth,
@@ -18,11 +21,31 @@ export function firebaseStore(env) {
     list: (cb, err, max = 80) => onSnapshot(query(collection(db, "tourneys"), orderBy("startAt", "desc"), limit(max)), (s) => cb(s.docs.map((d) => amend(d.data()))), err),
     get: async (id) => { const s = await getDoc(doc(db, "tourneys", id)); return s.exists() ? amend(s.data()) : null },
     count: async (id) => (await getCountFromServer(collection(db, "tourneys", id, "slots"))).data().count,
+    // Along with the slots and logs, cb gets `stale` (what it shows may be behind the server) and `syncs`, which goes up
+    // each time the page has caught up after being behind.
     watch(id, cb, err) {
-      const d = { slots: {}, logs: {} }, got = {}, emit = () => { if (got.s && got.l) cb({ ...d }) }
-      const a = onSnapshot(collection(db, "tourneys", id, "slots"), (s) => { d.slots = {}; s.docs.forEach((x) => { d.slots[x.id] = x.data() }); got.s = 1; emit() }, err)
-      const b = onSnapshot(collection(db, "tourneys", id, "logs"), (s) => { d.logs = {}; s.docs.forEach((x) => { d.logs[x.id] = x.data().acts || {} }); got.l = 1; emit() }, err)
-      return () => { a(); b() }
+      const d = { slots: {}, logs: {}, stale: true, syncs: 0 }, got = {}, offs = {}, retry = {}, me = {}
+      const emit = () => {
+        if (!got.slots || !got.logs) return
+        const stale = got.slots.old || got.logs.old
+        if (d.stale && !stale) d.syncs++
+        d.stale = stale; behind.set(me, stale); cb({ ...d })
+      }
+      // An error ends a listener for good, so start another.
+      const listen = (k, read, wait = 2000) => {
+        offs[k] = onSnapshot(collection(db, "tourneys", id, k), { includeMetadataChanges: true }, (s) => {
+          wait = 2000
+          // Before the first answer there is nothing to show, not an empty table.
+          if (!got[k] && s.metadata.fromCache) return
+          d[k] = {}; s.docs.forEach((x) => { d[k][x.id] = read(x.data()) }); got[k] = { old: s.metadata.fromCache }; emit()
+        }, (e) => {
+          if (got[k]) { got[k].old = true; emit() }
+          err?.(e); retry[k] = setTimeout(() => listen(k, read, Math.min(wait * 2, 30000)), wait)
+        })
+      }
+      behind.set(me, true)
+      listen("slots", (x) => x); listen("logs", (x) => x.acts || {})
+      return () => { behind.delete(me); for (const k in offs) { clearTimeout(retry[k]); offs[k]() } }
     },
     claim: (id, i, data) => change(at(id, "slots", i), (o) => (o.pid && o.pid !== data.pid ? null : data)),
     leave: (id, i) => deleteDoc(at(id, "slots", i)),
