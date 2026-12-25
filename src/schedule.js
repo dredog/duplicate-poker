@@ -11,6 +11,7 @@ const AMENDED = { cut10practice: { format: "short", rev: "q", reveal: true, bots
 export const amend = (t) => (t && AMENDED[t.id] ? { ...t, ...AMENDED[t.id] } : t)
 export const SCHEDULED = [
   { id: "dec24-10pm", name: "Christmas Eve Duplicate NL HoldEm Tournament", format: "open", rev: "n", stack: 1000, seed: "dec24-10pm-7f3a91", startAt: Date.UTC(2026, 11, 25, 3, 0), by: "", bots: 2 },
+  { id: "dec25-1015am", name: "Christmas Day Duplicate", format: "open", rev: "a", stack: 200, bb: 2, imps: 2, win: 1, bots: 5, seed: "dec25-1015am-b83e5d", startAt: Date.UTC(2026, 11, 25, 15, 15), by: "" },
 ]
 
 // The daily tournament, at 10 PM Eastern. It runs only if somebody signs up, and closes if nobody has half an hour after the start.
