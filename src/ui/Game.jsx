@@ -147,8 +147,8 @@ function GameTable({ t, o, log, total, warn, onSave, onExit, onDone }) {
   if (st.done) return null
 
   const hands = st.spec.hands, net = st.chips[me] + (st.phase === "play" ? st.total[me] : 0) - st.spec.stack
-  return <div className="play"><header className="bar"><Back onBack={onExit} label="Back to the game" /><span>{t.name}</span></header>
-    <div className="info"><span>Orbit {o + 1}/{total} · Board {st.hand + 1}/{hands}</span><span>This orbit <b className={tone(net)}>{signed(net)}</b></span></div>
+  return <div className="play"><div className="top"><header className="bar"><Back onBack={onExit} label="Back to the game" /><span>{t.name}</span></header>
+    <div className="info"><span>Orbit {o + 1}/{total} · Board {st.hand + 1}/{hands}</span><span>This orbit <b className={tone(net)}>{signed(net)}</b></span></div></div>
     {warn}
     <Table st={st} me={me} auto={{}} reveal={t.reveal} />
     <div className="dock">
