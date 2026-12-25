@@ -1,8 +1,10 @@
 import { shuffle } from "./cards.js"
-// Which bots, types and charts a tournament is played with. It is stored with each tournament as `bots`, because
-// games are worked out again from the saved actions: a change that alters what any bot does needs a new number
+// Which bots, types, charts and seat draw a tournament is played with. It is stored with each tournament as `bots`, because
+// games are worked out again from the saved actions: a change that alters what any bot does or who sits where needs a new number
 // here, with the old behaviour kept for the old number. Tournaments without the field use version 1.
-export const BOTS = 2
+export const BOTS = 3
+// From this version people are placed so that they often hold the same seat at different tables (see draw.js). Before it, seats were random.
+export const PLANNED = 3
 // Player types, using the names from Luckless Poker.
 // Numbers multiply or shift what the Balanced bot does. The Balanced bot is all ones and zeros.
 const base = { open: 1, limp: 0, call: 1, three: 1, bet: 1, bluff: 1, raise: 1, loose: 0, thin: 0, riverBluff: 1, trap: 0, fit: 0, shove: 1, slip: 0 }
