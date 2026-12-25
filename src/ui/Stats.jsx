@@ -5,6 +5,7 @@ import { loadStats, recentPlayers } from "../store/stats.js"
 import { Page, pct, ord } from "./bits.jsx"
 import { mpOf, mps } from "./Masterpoints.jsx"
 import { rankOf } from "../engine/masterpoints.js"
+import { ratingOf } from "./Ratings.jsx"
 
 const months = (n) => (n === 1 ? "month" : `${n} months`)
 const FEW = 20 // fewer chances than this and the number is shown dimmed
@@ -29,7 +30,7 @@ function BySize({ s }) {
 
 export default function Stats({ name, onBack }) {
   const [who, setWho] = useState(name.trim()), [typed, setTyped] = useState(name.trim()), [data, setData] = useState(null), [recent, setRecent] = useState([]), [only, setOnly] = useState("all"), [range, setRange] = useState(0)
-  const user = userKey(who)
+  const user = userKey(who), rated = ratingOf(user)
   useEffect(() => { let on = true; setData(null); if (user) loadStats(user).then((d) => on && setData(d)); return () => { on = false } }, [user])
   useEffect(() => { let on = true; recentPlayers().then((r) => on && setRecent(r)); return () => { on = false } }, [])
   const look = (n) => { setTyped(n); setWho(n) }
@@ -41,6 +42,7 @@ export default function Stats({ name, onBack }) {
       <label className="field">Username<input id="who" value={typed} maxLength={18} autoComplete="off" onChange={(e) => setTyped(e.target.value)} /></label><button className="b blue">Look up</button></form>
     {recent.length > 0 && <div className="pick"><span>Recent players</span>{recent.map(([k, n]) => <button key={k} className={"chip " + (k === user ? "on" : "")} aria-pressed={k === user} onClick={() => look(n)}>{n}</button>)}</div>}
     {mpOf(user) > 0 && <p className="sub">{rankOf(mpOf(user))}, {mps(mpOf(user))} masterpoints</p>}
+    {rated && <p className="sub">Rating {Math.round(rated.r)}, give or take {Math.round(rated.range)}{rated.provisional ? " (provisional)" : ""}</p>}
     {user && !data && <p className="sub">Loading…</p>}
     {data && !data.shared && <p className="note">These are the games saved in this browser only. The shared stats can't be reached right now.</p>}
     {data && !all.length && <p className="sub">No hands recorded for this name yet. Stats are added after every orbit.</p>}

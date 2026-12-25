@@ -69,9 +69,21 @@ Official tournaments (`src/schedule.js`) award masterpoints to players with an a
 - First place earns 1 for every person who plays. Each place down to 4th earns 70% of the place above it, and each one after that 85%. The top 40% of the field, bots included, are paid. `level: "special"` doubles an event.
 - Bots add nothing to the value; they keep their places and earn nothing. People without an account add to the value but can't earn any.
 - An account must play at least half of its orbits itself, and counts once however many seats it took.
-- **After each official tournament** run `npm run award -- <tournament id>` and commit `src/awards.data.js`. It works the result out again, compares it with the saved one and checks who owns each username.
+- **After each official tournament** run `npm run award -- <tournament id>` and commit `src/awards.data.js` and `src/ratings.data.js`. It works the result out again, compares it with the saved one and checks who owns each username.
 - Totals come from that file only. Pages can write to the database, so nothing there is added to a total. Until a tournament is recorded, its awards show as waiting to be confirmed.
 - Player-created tournaments and stand-alone games award nothing, because anyone could set them up and fill them.
+
+## Ratings
+
+Ratings are Elo-style: a player's number goes up when they finish ahead of more of the field than their rating predicts, and down when they finish ahead of fewer. The method is in `src/engine/ratings.js`.
+
+- 1500 is a new player and the Balanced bot. 100 points more means finishing ahead 64% of the time in a standard tournament.
+- Only places count, so changing the scoring doesn't move the scale. Longer events count for more.
+- Each rating has a range that holds the true rating about 19 times out of 20. It narrows with play and widens slowly while a player is away. It is marked provisional while the range is over 90 points either way.
+- It is Glicko's method, except that one tournament counts as at most 3 separate games and not 17, because one good night beats most of the field. In simulations plain Glicko's range held the true rating only 52% to 60% of the time, and this one 92% to 95%.
+- **Only official tournaments count**, for players with an account who played at least half of their orbits. `npm run award -- <tournament id>` records the places in `src/ratings.data.js` along with the masterpoints, so commit both files.
+- Everything is worked out again from that file, so the numbers in `RATING` can be changed at any time and past events follow.
+- **After changing the bots**, run `npm run rate-bots -- <new version> <old version>`. It seats both versions together, so the new bots' ratings are on the same scale and people's ratings keep their meaning. Until then a new version uses the ratings of the one before it.
 
 ## Running it
 
@@ -121,6 +133,7 @@ is for friendly games, not for prizes.
 - **Changing the bots:** each tournament stores the bot version it was set up with (`bots`). Give any change to types, charts or bot decisions a new version in `profiles.js` and keep the old behaviour for the old number, or unfinished tournaments change while people are playing them. New tournaments must be created with `bots: BOTS`.
 - `src/engine/tournament.js` formats, scoring, cuts, late entry
 - `src/engine/imps.js` the IMP scale
+- `src/engine/ratings.js` player ratings, with the bots' own in `bot-ratings.data.js`
 - `src/engine/games.js` stand-alone games: same bots for everyone, replay and scoring
 - `src/engine/draw.js` which starting seats people get
 - `src/engine/movements.js` who sits where, made by `scripts/make-movements.mjs`
