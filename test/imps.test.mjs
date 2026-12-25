@@ -1,9 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { toImps, crossImps, sharedPlaces, byScore, IMP_OVER, IMPS, MISSED_IMPS, WIN_BONUS, missedImps } from "../src/engine/imps.js"
+import { toImps, crossImps, sharedPlaces, byScore, IMP_OVER, IMPS, MISSED_IMPS, WIN_BONUS, winWorth } from "../src/engine/imps.js"
 import { compute, scoreSeat, openSeats, wholeField, FORMATS } from "../src/engine/tournament.js"
 import { makeGame } from "../src/engine/games.js"
 import { packResult, savedResult } from "../src/engine/result.js"
+import { averagePct } from "../src/engine/rating.js"
 import { dailyOn } from "../src/schedule.js"
 
 test("the scale starts and ends where it should, and every number of IMPs can come up", () => {
@@ -75,20 +76,32 @@ test("a missed orbit costs the same IMPs whatever the cards did, and places duri
   const later = wholeField(compute(t, {}, {}, {}, 8)); assert.equal(later.length, 18); assert.ok(later.every((p) => p.impPlace >= 1))
   assert.ok(later.slice(10).every((p) => p.impPlace > 10))
 })
-test("the win bonus counts each win and loss once, whatever the gap", () => {
-  assert.equal(crossImps(201, [200, 201], 2, IMPS, 3), 1.5)   // half a big blind ahead of one, level with the other
-  assert.equal(crossImps(200, [180, 260], 2, IMPS, 3), ((4 + 3) - (8 + 3)) / 2)   // 10 bb ahead of one, 30 bb behind the other
-  assert.equal(crossImps(200, [180, 260], 2, IMPS, 5), ((4 + 5) - (8 + 5)) / 2)
-  assert.equal(missedImps(0), MISSED_IMPS); assert.equal(missedImps(5), MISSED_IMPS - 1)
+test("points are the average IMPs plus 1 for each player beaten, and never more than 2 for matchpoints", () => {
+  const pts = (chips) => scoreSeat(chips, 2, IMPS, WIN_BONUS).map((s) => s.pts)
+  assert.deepEqual(pts([201, 200, 201]), [1.5, 0, 1.5])   // half a big blind apart is 0 IMPs: one win and one tie
+  assert.deepEqual(pts([200, 180, 260]), [-2 + 1, -7, 9 + 2])   // +4 and -8, -4 and -10, +8 and +10
+  assert.deepEqual(pts([220, 200]), [4 + 1, -4])   // two tables: one player to beat
+  assert.deepEqual(pts([203, 202, 201, 200]).map((x) => +x.toFixed(6)), [2 + 1 / 3, 1.333333, .666667, -(1 / 3)].map((x) => +x.toFixed(6)))
+  for (const n of [2, 3, 4, 6, 12]) { assert.equal(+(winWorth(n - 1) * (n - 1)).toFixed(9), Math.min(2, n - 1)); const s = scoreSeat(Array.from({ length: n }, (_, i) => 200 + i * 9), 2, IMPS, 1); assert.ok(Math.abs(s.reduce((a, x) => a + x.pts - x.par, 0)) < 1e-9) }
+  assert.equal(scoreSeat([1, 2], 2)[0].pts, undefined)
   assert.equal(makeGame({ id: "ABCDEF", seed: "g", deals: 6, stack: 200 }).win, WIN_BONUS)
-  assert.equal(dailyOn("2026-12-25").win, 3)   // played with this, so it must not change afterwards
+  assert.equal(dailyOn("2026-12-25").win, 1)   // played with this, so it must not change afterwards
 })
-test("only events saved with a win bonus get one, and it decides places with the IMPs", () => {
-  const t = { id: "w", seed: "bonus", format: "open", stack: 200, bb: 2, bots: 4, imps: IMPS }, plain = compute(t, {}, {}), won = compute({ ...t, win: 3 }, {}, {})
-  assert.deepEqual(compute({ ...t, win: 0 }, {}, {}).standings, plain.standings)
-  plain.orbits.forEach((o, i) => { for (const id in o.score) { const a = o.score[id], b = won.orbits[i].score[id], lost = a.of - a.beat - a.tied; assert.equal(a.pct, b.pct); assert.ok(Math.abs(b.imps - a.imps - 3 * (a.beat - lost) / a.of) < 1e-9) } })
-  won.standings.forEach((p, i) => { if (i) assert.ok(won.standings[i - 1].imps >= p.imps - 1e-9) })
-  assert.notDeepEqual(won.standings.map((p) => p.id), plain.standings.map((p) => p.id))
-  const id = openSeats(t, {})[0], late = { [id]: { name: "Late", pid: "x", from: 2 } }
-  assert.ok(Math.abs(compute({ ...t, win: 3 }, late, {}, {}, 2).players[id].imps - 2 * missedImps(3)) < 1e-9)
+test("only events saved with a win bonus use points, and points decide places and cuts there", () => {
+  for (const format of ["open", "standard"]) {
+    const t = { id: "w", seed: "bonus", format, stack: 200, bb: 2, bots: 4, imps: IMPS }, plain = compute(t, {}, {}), won = compute({ ...t, win: 1 }, {}, {}), F = FORMATS[format]
+    assert.ok(plain.standings.every((p) => p.main === "imps" && p.pts === undefined) && won.standings.every((p) => p.main === "pts"))
+    const a = plain.orbits[0], b = won.orbits[0]; for (const id in a.score) { assert.equal(a.score[id].imps, b.score[id].imps); assert.equal(b.score[id].pts, a.score[id].imps + a.score[id].beat + a.score[id].tied / 2) }
+    const keep = F.stages[1] ? F.stages[1].tables * F.stages[1].seats : F.size
+    for (const g of [won.standings.slice(0, keep), won.standings.slice(keep)]) g.forEach((p, i) => { if (i) assert.ok(g[i - 1].pts >= p.pts - 1e-9) })
+    if (F.stages[1]) { const last = won.orbits[F.stages[0].orbits - 1].standings; assert.deepEqual(new Set(won.orbits[F.stages[0].orbits].plan.flat()), new Set(last.slice(0, keep).map((p) => p.id))) }
+    for (const p of won.players) assert.ok(Math.abs(p.pts - p.ptOrbits.reduce((x, y) => x + y, 0)) < 1e-9)
+    const kept = savedResult({ result: { final: packResult(won) } }).rows; assert.ok(kept.every((x, i) => x.pts === won.standings[i].pts && x.par === won.standings[i].par && x.ptOrbits.length === x.n))
+  }
+  const t = { id: "l", seed: "late", format: "open", stack: 200, bb: 2, bots: 4, imps: IMPS, win: 1 }, id = openSeats(t, {})[0]
+  assert.ok(Math.abs(compute(t, { [id]: { name: "Late", pid: "x", from: 2 } }, {}, {}, 2).players[id].pts - 2 * (MISSED_IMPS + .8)) < 1e-9)
+})
+test("the average matchpoint percent counts every tournament the same", () => {
+  assert.equal(averagePct([]), null); assert.equal(averagePct([{ pct: .75 }, { pct: .5 }, { pct: .25 }, { pct: .5 }]), 50)
+  assert.ok(Math.abs(averagePct([...Array(5).fill({ pct: .8 }), ...Array(5).fill({ pct: .4 })]) - 60) < 1e-9)
 })

@@ -2,7 +2,7 @@ import { cutsIn } from "../engine/tournament.js"
 import { statValue } from "../engine/stats.js"
 import { typeName } from "../engine/profiles.js"
 import { PersonTag } from "./PlayerTag.jsx"
-import { pct, signed, tone, ord, onImps } from "./bits.jsx"
+import { pct, signed, tone, ord, onImps, lead, leadTone } from "./bits.jsx"
 // The cut lines to draw: every cut already made, and the next one if there is one.
 export const cutLines = (F, stage, done) => cutsIn(F).filter((c) => done || c.stage <= stage).map((c) => {
   const past = done || c.stage < stage
@@ -11,10 +11,10 @@ export const cutLines = (F, stage, done) => cutsIn(F).filter((c) => done || c.st
 // The two score columns, the one that decides places first. Results saved before IMPs were added have only matchpoints.
 const SCORES = { imps: ["IMPs", "International Match Points, with the place they would give"], mp: ["MP", "Overall share of the possible matchpoints, with the place it would give"] }
 const Abbr = ({ k }) => <abbr title={SCORES[k][1]}>{SCORES[k][0]}</abbr>
-export const ScoreHeads = ({ main, imps = true }) => (main === "imps" ? <><th><abbr title="International Match Points, which decide the places">IMPs</abbr></th><th><Abbr k="mp" /></th></> : <><th>Score</th>{imps && <th><Abbr k="imps" /></th>}</>)
+export const ScoreHeads = ({ main, imps = true }) => (onImps({ main }) ? <><th>{main === "pts" ? <abbr title="IMPs plus matchpoints, which decide the places">Points</abbr> : <abbr title="International Match Points, which decide the places">IMPs</abbr>}</th><th><Abbr k="mp" /></th></> : <><th>Score</th>{imps && <th><Abbr k="imps" /></th>}</>)
 export function ScoreCells({ r, show, imps = true }) {
   const place = (n) => show && n > 0 && <small>{ord(n)}</small>
-  if (onImps(r)) return <><td className={show ? tone(r.imps) : ""}><b>{show ? signed(r.imps, 1) : "–"}</b></td><td className="imps">{show ? pct(r.pct) : "–"}{place(r.pctPlace)}</td></>
+  if (onImps(r)) return <><td className={show ? leadTone(r) : ""}><b>{show ? signed(lead(r), 1) : "–"}</b></td><td className="imps">{show ? pct(r.pct) : "–"}{place(r.pctPlace)}</td></>
   return <><td><b>{show ? pct(r.pct) : "–"}</b></td>{imps && <td className={"imps " + (show ? tone(r.imps) : "")}>{show ? signed(r.imps, 1) : "–"}{place(r.impPlace)}</td>}</>
 }
 const styleText = (s) => (s?.hands ? ["vpip", "pfr"].map((k) => Math.round((statValue(s, k) || 0) * 100)).join("/") : "–")

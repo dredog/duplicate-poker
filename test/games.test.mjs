@@ -60,11 +60,11 @@ test("players are scored per orbit, short orbits count for less, and unfinished 
   assert.deepEqual(r.players.map((p) => p.impPlace > 0), [true, true, true, false, false])
   const w = [6, 6, 6, 2]; assert.ok(Math.abs(by.b.pct - by.b.scores.reduce((x, s, o) => x + s.pct * w[o], 0) / 20) < 1e-9)
 })
-test("new games are decided by IMPs, and games saved before them by matchpoints", () => {
-  const now = game(36, "order"), { imps, ...old } = now, slots = {}, logs = {}; assert.equal(imps, 2)
+test("new games are decided by points, and games saved before them by matchpoints", () => {
+  const now = game(36, "order"), { imps, win, ...old } = now, slots = {}, logs = {}; assert.equal(imps, 2)
   for (const k of ["a", "b", "c", "d", "e"]) { slots[k] = { name: k, pid: k, at: 1 }; logs[k] = playAll(now, wild(k)) }
   const sorted = (t, f) => { const v = scoreGame(t, slots, logs).players.map(f); assert.ok(v.every((x, i) => !i || v[i - 1] >= x - 1e-9), v.join()) }
-  sorted(now, (p) => p.imps); sorted(old, (p) => p.pct)
+  sorted(now, (p) => p.pts); sorted({ ...old, imps }, (p) => p.imps); sorted(old, (p) => p.pct)
 })
 test("one player alone has no score yet", () => {
   const t = game(6), r = scoreGame(t, { a: { name: "a", pid: "a" } }, { a: playAll(t, wild("a")) })

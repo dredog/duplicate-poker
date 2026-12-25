@@ -1,18 +1,17 @@
 import { BB, FULL, FORMATS, CHOICES, LATE, boardsIn, cutsIn, orbitsIn, scoreSeat } from "../engine/tournament.js"
-import { IMPS, WIN_BONUS, missedImps, crossImps, toImps } from "../engine/imps.js"
+import { IMPS, MISSED_IMPS, WIN_BONUS, WIN_MOST, crossImps, toImps, withPoints } from "../engine/imps.js"
 import { OrbitCell } from "./Score.jsx"
 import { MP } from "../engine/masterpoints.js"
 import Reference from "./Definitions.jsx"
-import { Page, impText, pct, signed, tone } from "./bits.jsx"
+import { Page, impText, leadText, pct, signed, tone } from "./bits.jsx"
 
 // Two made-up orbits at three tables, scored by the same code as a real one. Your chips come first.
 const EXAMPLES = [
-  { title: "You win chips, but someone did better", chips: [236, 264, 174], say: "You finished 18 big blinds up. Table 2 won more with your cards and table 3 lost some, so you lose IMPs to one and win more from the other." },
-  { title: "You lose chips, but less than the others", chips: [170, 140, 124], say: "Your seat had bad cards all orbit. You lost the least with them, so you win IMPs from both." },
+  { title: "You win chips, but someone did better", chips: [236, 264, 174], say: "You finished 18 big blinds up. Table 2 won more with your cards and table 3 lost some, so you lose IMPs to one, win more from the other and earn 1 matchpoint." },
+  { title: "You lose chips, but less than the others", chips: [170, 140, 124], say: "Your seat had bad cards all orbit. You lost the least with them, so you win IMPs from both and earn 2 matchpoints." },
 ]
 const sample = EXAMPLES[0].chips, gap = (i) => Math.abs(sample[0] - sample[i]) / BB
-// What one comparison is worth, such as "+8 and +3, which makes +11 IMPs".
-const worth = (bb) => { const n = toImps(bb), b = WIN_BONUS * Math.sign(bb); return b ? `${signed(n)} and ${signed(b)}, together ${impText(n + b, 0)}` : impText(n, 0) }
+const sampleScore = scoreSeat(sample, BB, IMPS, WIN_BONUS)[0], late = withPoints({ imps: MISSED_IMPS, pct: LATE.missedPct, of: 2 }, WIN_BONUS)
 function Example({ title, chips, say }) {
   const scores = scoreSeat(chips, BB, IMPS, WIN_BONUS)
   return <div><h4>{title}</h4>
@@ -39,14 +38,16 @@ export default function About({ onBack, onMasterpoints }) {
     <div className="scroll"><table><thead><tr><th className="l">Tournament</th><th>Players</th><th>Cut to</th><th>Orbits</th><th>Deals</th></tr></thead>
       <tbody>{Object.values(CHOICES).map((f) => <tr key={f.name}><td className="l">{f.name}</td><td>{f.size}</td><td>{cutsIn(f).map((c) => c.at).join(", then ") || "no cut"}</td><td>{orbitsIn(f)}</td><td>{boardsIn(f)}</td></tr>)}</tbody></table></div>
     <p>There is an official tournament every day at 10 PM Eastern. It runs if at least one person signs up.</p>
-    <p>Bots take any seats left empty. In a live tournament you have 30 seconds to act. You can join late until orbit {LATE.lastOrbit} is over, and each orbit you missed scores {impText(missedImps(WIN_BONUS))} and {pct(LATE.missedPct, 0)} of the possible matchpoints.</p>
+    <p>Bots take any seats left empty. In a live tournament you have 30 seconds to act. You can join late until orbit {LATE.lastOrbit} is over, and each orbit you missed scores {impText(MISSED_IMPS, 0)} and {pct(LATE.missedPct, 0)} of the possible matchpoints, {signed(late.pts, 1)} points in all with three tables.</p>
 
     <h3>The scoring</h3>
-    <p>Each orbit is scored in IMPs (International Match Points), as in bridge team events. Your chips are compared with each player in your seat at the other tables. Each lead or deficit becomes 0 to 24 IMPs, more for a bigger gap.{WIN_BONUS > 0 && ` Then every player you beat adds ${WIN_BONUS} IMPs, however small the lead, and every player who beats you takes off ${WIN_BONUS}. A tie is 0.`} The average is your score for the orbit.</p>
+    <p>Your score for an orbit is IMPs plus matchpoints. Your chips are compared with each player in your seat at the other tables.</p>
+    <p><b>IMPs</b> (International Match Points) come from bridge team events and count by how much. Each lead wins 0 to 24 IMPs and each deficit loses as many. The average of your comparisons goes into your score.</p>
+    <p><b>Matchpoints</b> (MP) count only who did better. You earn {WIN_BONUS} for each player you beat, however small the lead, and half that for each tie. They are added to your IMPs. An orbit can add {WIN_MOST * WIN_BONUS} at most, so with more than three tables each player is worth a little less.</p>
     {EXAMPLES.map((e) => <Example key={e.title} {...e} />)}
-    <p>In the first example, being {gap(1)} bb behind table 2 is {worth(-gap(1))}, and {gap(2)} bb ahead of table 3 is {worth(gap(2))}, so you score {impText(crossImps(sample[0], sample.slice(1), BB, IMPS, WIN_BONUS))}. {WIN_BONUS > 0 ? "Before the bonus, winning" : "Winning"} by more is worth more, but less and less so: {impText(toImps(10), 0)} for 10 bb, {impText(toImps(50), 0)} for 50 bb and {impText(toImps(100), 0)} for 100 bb.</p>
-    <p><b>Your total</b> is the sum of your orbits. 0 is average, and the highest total after the last orbit wins. Players who miss a cut finish below everyone who made it.</p>
-    <p><b>Matchpoints</b> (MP) are a second score, shown beside your IMPs. You earn 1 MP for each player in your seat who finished with fewer chips than you, and ½ MP for each tie, however big the gap. Overall they are a percentage of the most possible, where 50% is average. They split ties in IMPs{WIN_BONUS > 0 && ", and the IMP bonus for each player you beat gives them a share in the main score too"}.</p>
+    <p>In the first example, being {gap(1)} bb behind table 2 is {impText(toImps(-gap(1)), 0)} and {gap(2)} bb ahead of table 3 is {impText(toImps(gap(2)), 0)}. That averages {impText(crossImps(sample[0], sample.slice(1), BB))}, and the player you beat adds {WIN_BONUS}, so you score {leadText(sampleScore)}. Winning by more is worth more, but less and less so: {impText(toImps(10), 0)} for 10 bb, {impText(toImps(50), 0)} for 50 bb and {impText(toImps(100), 0)} for 100 bb.</p>
+    <p><b>Your total</b> is the sum of your orbits. An average orbit is worth {sampleScore.par} with three tables, and the highest total after the last orbit wins. Players who miss a cut finish below everyone who made it.</p>
+    <p>Your matchpoints are also shown as a percentage of the most possible, where 50% is average. That percentage splits ties.</p>
     <p><b>Masterpoints</b> are a lifetime total, as in bridge. The top {pct(MP.depth, 0)} in official tournaments can earn them if they have an account. <button className="link inline" onClick={onMasterpoints}>See how they are awarded</button></p>
 
     <h3>More detail</h3>

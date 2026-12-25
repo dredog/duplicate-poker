@@ -12,7 +12,7 @@ import Table, { BetControls } from "./Table.jsx"
 import { orbitsText } from "./Games.jsx"
 import { ScoreHeads, ScoreCells } from "./Standings.jsx"
 import { OrbitScore, OrbitCell } from "./Score.jsx"
-import { Page, Back, playDing, playChips, signed, tone, ord, pct, mpText, impText, onImps, mainText } from "./bits.jsx"
+import { Page, Back, playDing, playChips, signed, tone, ord, pct, mpText, impText, onImps, mainText, leadText, leadTone } from "./bits.jsx"
 
 const why = (e) => e.message || e.code || "no connection"
 
@@ -78,13 +78,13 @@ export default function Game({ t, store, who, setName, onExit, onProgress, onAcc
   return <Page wide onBack={onExit} back="Back to the lobby">
     <div className="over">Stand-alone game · {t.public ? "public" : "invite only"}</div><h2>{t.name}</h2>
     <p className="sub">{t.deals} deals: {orbitsText(t)}. {t.stack / bbOf(t)} big blinds, reset each orbit.</p>{warn}
-    {my?.done && <div className="big">{my.pct != null ? <><b className={onImps(my) ? tone(my.imps) : ""}>{mainText(my)}</b><span>{onImps(my) ? "in total" : "overall score"}. {ord(my.place)} of {res.finished} who {res.finished === 1 ? "has" : "have"} finished. This can move as more people play.</span>{onImps(my) ? <p className="imp-line">{pct(my.pct)} of the possible matchpoints, {ord(my.pctPlace)} by matchpoints</p> : <p className={"imp-line " + tone(my.imps)}>{impText(my.imps)}, {ord(my.impPlace)} by IMPs</p>}</> : <span>You've played every deal. Your score appears when someone else plays these cards.</span>}</div>}
+    {my?.done && <div className="big">{my.pct != null ? <><b className={onImps(my) ? leadTone(my) : ""}>{mainText(my)}</b><span>{onImps(my) ? "in total" : "overall score"}. {ord(my.place)} of {res.finished} who {res.finished === 1 ? "has" : "have"} finished. This can move as more people play.</span>{onImps(my) ? <p className="imp-line">{pct(my.pct)} of the possible matchpoints, {ord(my.pctPlace)} by matchpoints</p> : <p className={"imp-line " + tone(my.imps)}>{impText(my.imps)}, {ord(my.impPlace)} by IMPs</p>}</> : <span>You've played every deal. Your score appears when someone else plays these cards.</span>}</div>}
     {!my && !store.readOnly && <>{who.uid ? <p className="sub">Playing as <b className="hum">{who.name}</b></p> : <NameField first={who.name} setName={setName} />}
       {taken && <p className="bad" role="alert">{who.name} belongs to an account. If it's yours, <button className="link inline" onClick={onAccount}>sign in</button>. Otherwise pick another username.</p>}
       <button className="b green full" disabled={busy} onClick={start}>{busy ? "Joining…" : "Play"}</button><p className="note">Play at your own pace. You can leave and come back{who.uid ? " on any device you're signed in on" : " on this device"}.</p></>}
     {!my && store.readOnly && <p className="note">You can look here. To play, ask the owner to invite you as an Editor.</p>}
     {my && !my.done && <button className="b green full" onClick={play}>{my.played || my.runs.length ? `Continue: orbit ${my.ended + 1} of ${res.orbits}, ${my.played} of ${t.deals} deals played` : "Start playing"}</button>}
-    {my?.ended > 0 && <><h3>Your orbits</h3><div className="formats">{my.scores.slice(0, my.ended).map((s, o) => <button key={o} onClick={() => { setView({ v: "score", o }); scrollTo(0, 0) }}><b>Orbit {o + 1}</b><span className={s ? tone(onImps(my) ? s.imps : s.pct - .5) : ""}>{s ? (onImps(my) ? impText(s.imps) : `${mpText(s)} of ${s.of}`) : "no comparison yet"}</span></button>)}</div></>}
+    {my?.ended > 0 && <><h3>Your orbits</h3><div className="formats">{my.scores.slice(0, my.ended).map((s, o) => <button key={o} onClick={() => { setView({ v: "score", o }); scrollTo(0, 0) }}><b>Orbit {o + 1}</b><span className={s ? (onImps(my) ? leadTone(s) : tone(s.pct - .5)) : ""}>{s ? (onImps(my) ? leadText(s) : `${mpText(s)} of ${s.of}`) : "no comparison yet"}</span></button>)}</div></>}
     <Invite t={t} />
     <h3>Players</h3>
     {res.players.length ? <PlayerTypes names={res.players.map((p) => p.name)}><Board res={res} me={me} t={t} /></PlayerTypes> : <p className="note">Nobody has played yet. Be the first.</p>}

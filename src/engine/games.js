@@ -62,7 +62,7 @@ export function scoreGame(t, slots, logs, cache = {}) {
   // For matchpoints an orbit counts in proportion to its deals, so a short last orbit counts for less. IMPs add up.
   for (const p of players) {
     let sum = 0, w = 0
-    p.scores.forEach((s, o) => { if (s) { const d = dealsInOrbit(t, o); sum += s.pct * d; w += d; p.diff += s.diff; p.imps += s.imps } })
+    p.scores.forEach((s, o) => { if (s) { const d = dealsInOrbit(t, o); sum += s.pct * d; w += d; p.diff += s.diff; p.imps += s.imps; if (s.pts != null) { p.pts = (p.pts || 0) + s.pts; p.par = (p.par || 0) + s.par } } })
     if (w) p.pct = sum / w
   }
   const finished = players.filter((p) => p.done).sort((a, b) => byScore(main)(a, b) || a.at - b.at)

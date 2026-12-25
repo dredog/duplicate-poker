@@ -6,7 +6,7 @@ import { BASELINE, BY_SIZE } from "../engine/baseline.js"
 import { loadStats } from "../store/stats.js"
 import Standings from "./Standings.jsx"
 import { LookBack } from "./Hands.jsx"
-import { Page, pct, ord, tone, impText } from "./bits.jsx"
+import { Page, pct, ord, leadText, leadTone } from "./bits.jsx"
 
 const LABEL = {
   vpip: "Hands played (VPIP)", pfr: "Raises before the flop (PFR)", three: "3-bet", f3b: "Fold to 3-bet", steal: "Steal", fsteal: "Fold to steal", cbet: "C-bet",
@@ -28,7 +28,7 @@ export default function PracticeSetup({ name, onStart, onBack, saved, onResume }
     {ready && <Plans read={read} title="What they'll do to you at the start" />}
     {!ready && <p className="note">The bots act on what they know, but your habits aren't listed here until you have {TAG_HANDS} saved hands. You have {TAG_HANDS - stats.hands} to go, and practice hands don't count.</p>}
     {ready && !any && <p className="note">They haven't found a habit to go after yet, so they start out playing like Balanced.</p>}
-    <p className="note">You are scored against a Balanced and a TAG bot who hold your cards against the same opponents. Practice doesn't count toward your stats, your player type or your rating.</p>
+    <p className="note">You are scored against a Balanced and a TAG bot who hold your cards against the same opponents. Practice doesn't count toward your stats, your player type or your average.</p>
     {saved && <button className="b orange full" onClick={onResume}>Continue your practice</button>}
     <button className="b green full" onClick={() => onStart(known, ready)}>{saved ? "Start a new practice" : "Start practice"}</button></Page>
 }
@@ -40,7 +40,7 @@ export function PracticeEnd({ res, me, t, onExit }) {
   return <Page wide onBack={onExit} back="Back to the lobby">
     <div className="over">Practice · Result</div>
     <h2>{my.place === 1 ? "You beat both bots with your cards" : `You finished ${ord(my.place)} of ${res.standings.length}`}</h2>
-    <div className="big"><b className={tone(my.imps)}>{impText(my.imps)}</b><span>in total over {my.n} orbits. The other two held your cards against the same Exploiters.</span><p className="imp-line">{pct(my.pct)} of the possible matchpoints</p></div>
+    <div className="big"><b className={leadTone(my)}>{leadText(my)}</b><span>in total over {my.n} orbits. The other two held your cards against the same Exploiters.</span><p className="imp-line">{pct(my.pct)} of the possible matchpoints</p></div>
     <Standings rows={res.standings} me={me} reveal />
     <LookBack orbits={res.orbits} me={me} reveal />
     {rows.length > 0 && <><h3>Did your habits change?</h3>

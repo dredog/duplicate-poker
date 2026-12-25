@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { BB, FULL, STACKS, FORMATS, CHOICES, boardsIn, orbitsIn } from "../engine/tournament.js"
-import { rating, tier } from "../engine/rating.js"
+import { averagePct } from "../engine/rating.js"
 import { GameList } from "./Games.jsx"
 import { mpOf, mps } from "./Masterpoints.jsx"
 import { Page, Countdown, clockTime, useNow, mainText, ord } from "./bits.jsx"
@@ -12,7 +12,7 @@ export const Stacks = ({ val, set }) => <div className="pick"><span>Stack each o
 export default function Lobby({ name, setName, acct, onAccount, history, saved, onSolo, onResume, live, store, onOpen, onCreate, onAbout, onStats, onCoach, onPractice, onMasterpoints, onAdmin, games, myGames, onGame, onNewGame, onCode, notice }) {
   const [mode, setMode] = useState(""), [fmt, setFmt] = useState("open"), [stack, setStack] = useState(FULL), [show, setShow] = useState(true), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
   const [title, setTitle] = useState(""), [when, setWhen] = useState("5"), [at, setAt] = useState("")
-  const now = useNow(5000), r = rating(history), best = history.length ? Math.min(...history.map((h) => h.place)) : null
+  const now = useNow(5000), avg = averagePct(history), best = history.length ? Math.min(...history.map((h) => h.place)) : null
   const need = (f) => () => { if (!name.trim()) { setMsg("Enter a username first."); document.getElementById("name")?.focus(); return } setMsg(""); f() }
   // A daily tournament that nobody signed up for leaves the list when it closes.
   const [empty, setEmpty] = useState({}), over = live.filter((t) => t.closes < now && t.startAt > now - 3 * 3600e3).map((t) => t.id).join()
@@ -44,7 +44,7 @@ export default function Lobby({ name, setName, acct, onAccount, history, saved, 
     {acct?.name ? <div className="whoami"><span>Playing as <b>{acct.name}</b></span><button className="link inline" onClick={onAccount}>Account</button></div> : <>
     <label className="field">Username<input id="name" value={name} maxLength={18} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /></label>
     {onAccount && <button className="link inline" onClick={onAccount}>{acct ? "Finish your account: choose a username" : "Sign in or create an account to keep your username"}</button>}</>}
-    {r != null && <div className="rate"><div><b style={{ color: tier(r).color }}>{r}</b><small>{tier(r).name} rating</small></div><div><b>{history.length}</b><small>{history.length === 1 ? "tournament" : "tournaments"}</small></div><div><b>{ord(best)}</b><small>best finish</small></div></div>}
+    {avg != null && <div className="rate"><div><b>{avg.toFixed(1)}%</b><small>average matchpoint percent</small></div><div><b>{history.length}</b><small>{history.length === 1 ? "tournament" : "tournaments"}</small></div><div><b>{ord(best)}</b><small>best finish</small></div></div>}
     {msg && <p className="bad" role="alert">{msg}</p>}
     {store && upcoming.filter((t) => t.official).map(event)}
     {!store && <p className="sub">Looking for live tournaments…</p>}
