@@ -12,3 +12,25 @@ export const amend = (t) => (t && AMENDED[t.id] ? { ...t, ...AMENDED[t.id] } : t
 export const SCHEDULED = [
   { id: "dec24-10pm", name: "Christmas Eve Duplicate NL HoldEm Tournament", format: "open", rev: "n", stack: 1000, seed: "dec24-10pm-7f3a91", startAt: Date.UTC(2026, 11, 25, 3, 0), by: "", bots: 2 },
 ]
+
+// The daily tournament, at 10 PM Eastern. It runs only if somebody signs up, and closes if nobody has half an hour after the start.
+// To change it, add a line that starts on a later day. A line that has been played must stay as it is.
+const DAILY = [
+  { from: "2026-12-25", name: "Daily 10 PM Duplicate", format: "open", rev: "d", stack: 200, bb: 2, imps: 2, bots: 5 },
+]
+const DAY = 864e5, HOUR = 36e5, dayOf = (ms) => new Date(ms).toISOString().slice(0, 10)
+const eastern = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" })
+// 10 PM Eastern is 02:00 UTC the next day in summer and 03:00 in winter.
+const tenPm = (day) => { const t = Date.parse(day) + DAY + 2 * HOUR; return +eastern.format(t) === 22 ? t : t + HOUR }
+export const isDaily = (t) => t.id.startsWith("daily-")
+export const dailyOn = (day) => {
+  const plan = DAILY.findLast((x) => x.from <= day); if (!plan) return null
+  const { from, ...set } = plan, startAt = tenPm(day)
+  return { ...set, id: "daily-" + day, seed: `daily-${day}-c41e07`, by: "", startAt, closes: startAt + HOUR / 2 }
+}
+// Every official tournament up to the next daily one. `days`: how many days back to list the daily ones.
+export function official(now = Date.now(), days = Infinity) {
+  const out = []
+  for (let d = Math.max(Date.parse(DAILY[0].from), Date.parse(dayOf(now)) - days * DAY); ; d += DAY) { const t = dailyOn(dayOf(d)); out.push(t); if (t.startAt > now) break }
+  return [...SCHEDULED, ...out]
+}

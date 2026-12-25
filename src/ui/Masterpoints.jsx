@@ -13,7 +13,7 @@ export const mpOf = (name) => everyone.find((p) => p.user === userKey(name || ""
 export default function Masterpoints({ store, acct, onAccount, onBack }) {
   const [waiting, setWaiting] = useState([])
   useEffect(() => { let on = true; waitingAwards(store).then((w) => on && setWaiting(w), () => {}); return () => { on = false } }, [store])
-  const me = userKey(acct?.name || ""), mine = mpOf(me), next = RANKS.find(([n]) => n > mine), F = FORMATS.standard
+  const me = userKey(acct?.name || ""), mine = mpOf(me), next = RANKS.find(([n]) => n > mine), F = FORMATS.open
   const soon = waiting.flatMap((e) => e.rows).filter((r) => r.user === me).reduce((a, r) => a + r.mp, 0)
   const events = [...waiting.map((e) => ({ ...e, waiting: true })), ...AWARDS].sort((a, b) => b.at - a.at)
   return <Page wide onBack={onBack}><h2>Masterpoints</h2>

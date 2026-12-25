@@ -58,7 +58,7 @@ export default function Coach({ name, onBack, onStats, onPractice }) {
         <tbody>{sits.map((x) => <tr key={x.k}><td className="l">{SITS[x.k].you}</td><td>{x.n}</td><td className={Math.abs(x.t) >= 2 ? tone(x.t) : ""}>{signed(x.mean, 1)} bb{Math.abs(x.t) < 2 && <small>may be chance</small>}</td><td>{signed(x.usual, 1)} bb</td></tr>)}</tbody></table></div></>}
     {spots.length > 0 && <><h3>Your first decision, against the charts</h3>
       <table className="sits"><tbody>{spots.map(([k, l]) => <tr key={k}><td className="l">{l}</td><td><b>{pct(coach[k][0] / coach[k][1], 0)}</b><small>{coach[k][0]} of {coach[k][1]}</small></td></tr>)}</tbody></table>
-      <p className="note">Only hands where the charts are clear are counted. The charts are under “How it works”.</p></>}
+      <p className="note">Only hands where the charts are clear are counted. The charts are under “What are duplicate poker tournaments?” in the lobby.</p></>}
     <Swings list={coach.worst} title="Boards worth another look" /><Swings list={coach.best} title="Your best boards" />
     {!data.shared && <p className="note">These are the games saved in this browser only. The shared stats can't be reached right now.</p>}
     <button className="link" onClick={onStats}>See all your stats</button>
