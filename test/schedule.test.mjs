@@ -27,7 +27,7 @@ test("lengths to choose from: 72, 54 and 112 boards", () => {
   assert.ok(r.orbits.every((o) => o.tables.every((x) => x.spec.seats.length === 8 && x.run.st.results.length === 8)))
 })
 test("72 boards with a cut to 12: 6 orbits at 3 tables of 6, then 6 at 2 tables of 6", () => {
-  const F = FORMATS.cut12, r = compute({ id: "c", seed: "cut12", format: "cut12", stack: 200, bb: 2, bots: 5, imps: 2, win: 1 }, {}, {})
+  const F = FORMATS.cut12, r = compute({ id: "c", seed: "cut12", format: "cut12", stack: 200, bb: 2, bots: 6, imps: 2, win: 1 }, {}, {})
   assert.equal(boardsIn(F), 72); assert.deepEqual(cutsIn(F), [{ stage: 0, at: 12 }]); assert.ok(!CHOICES.cut12)
   assert.ok(r.done); assert.deepEqual(r.standings.map((x) => x.n), [...Array(12).fill(12), ...Array(6).fill(6)])
   assert.deepEqual(r.orbits.map((o) => o.tables.map((x) => x.spec.seats.length).join()), [...Array(6).fill("6,6,6"), ...Array(6).fill("6,6")])
