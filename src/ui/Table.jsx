@@ -38,7 +38,10 @@ export default function Table({ st, me, auto, reveal }) {
   </div>
 }
 
-// One big blind a tap. Holding repeats, and after a second or so moves five at a time.
+// How far one tap moves the bet: a round number, 5 to 10% of the pot once it reaches 50. A pot of 300 gives 25.
+const stepFor = (pot) => [100, 50, 25, 10].find((n) => n <= pot / 10) || 5
+
+// Holding repeats, and after a second or so moves five steps at a time.
 function Step({ label, sign, id, off, onStep }) {
   const timer = useRef(0), step = useRef(onStep)
   step.current = onStep
@@ -62,8 +65,9 @@ export function BetControls({ st, onAct, left }) {
   const presets = st.street === 0 && st.cur <= bb ? [["2.2x", 2.2 * bb], ["3x", 3 * bb], ["4x", 4 * bb]] : st.street === 0 ? [["2.5x", st.cur * 2.5], ["3x", st.cur * 3], ["4x", st.cur * 4]]
     : [["33%", .33], ["50%", .5], ["75%", .75], ["Pot", 1]].map(([l, f]) => [l, st.cur + (pot + L.toCall) * f])
   useEffect(() => setTo(fit(presets[st.street ? 1 : 0][1])), [id]) // eslint-disable-line
-  // Whole big blinds: from 25, + gives 30 and − gives 20.
-  const nudge = (n) => setTo((v) => fit(n > 0 ? (Math.floor(fit(v) / bb) + n) * bb : (Math.ceil(fit(v) / bb) + n) * bb))
+  // Land on whole steps: with a step of 25, + goes from 99 to 100 and − from 99 to 75.
+  const step = stepFor(pot + L.toCall)
+  const nudge = (n) => setTo((v) => fit(((n > 0 ? Math.floor : Math.ceil)(fit(v) / step) + n) * step))
   const word = st.cur === 0 ? "Bet" : "Raise to"
   return <div className="controls">
     {left != null && <div className={"shot " + (left <= 10 ? "hurry" : "")}>{left}s to act</div>}
