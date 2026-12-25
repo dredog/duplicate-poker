@@ -42,7 +42,10 @@ VPIP, PFR, 3-bet, aggression and the rest are counted after every orbit and save
 
 During a tournament, tapping your place above the table opens the overall standings with everyone's VPIP and PFR in that event, bots included. They count scored orbits only, and leave out hands a bot or the clock played for a person.
 Two people using the same name share one set of stats. Hands where the clock or the autopilot acted for the player are left out.
-After 100 hands a player is tagged with the player type they play most like. `npm run types` measures the bots with the same stats, which is
+Every stat is also counted for each table size, because fewer players means looser play, and the stats page shows VPIP, PFR and 3-bet
+for each size beside what the Balanced bot does there (`TYPICAL` in `stats.js`).
+
+After 500 hands a player is tagged with the player type they play most like. `npm run types` measures the bots with the same stats, which is
 where the cut-offs in `playerType` come from, so run it again after changing the bots.
 
 Each tournament's counts are saved as played, not worked out again later, because changing the bots changes how old logs replay.
