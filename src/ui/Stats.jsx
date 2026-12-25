@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { STATS, emptyStats, addStats, statValue, userKey, playerType, TAG_HANDS } from "../engine/stats.js"
+import { STATS, emptyStats, addStats, statValue, userKey, playerType, typical, TAG_HANDS } from "../engine/stats.js"
 import { TYPES } from "../engine/profiles.js"
 import { loadStats, recentPlayers } from "../store/stats.js"
 import { Page, pct, ord } from "./bits.jsx"
@@ -14,6 +14,17 @@ const show = (s, x) => {
 }
 const chances = (s, x) => (x.kind === "ratio" ? `${s[x.key][0]} to ${s[x.key][1]}` : `${s[x.key][0]} of ${s[x.key][1]}`)
 const few = (s, x) => (x.kind === "ratio" ? s[x.key][0] + s[x.key][1] : s[x.key][1]) < FEW
+
+// VPIP, PFR and 3-bet for each table size, beside what the Balanced bot does there.
+const BY_SIZE = [["vpip", "VPIP"], ["pfr", "PFR"], ["three", "3-bet"]]
+function BySize({ s }) {
+  const sizes = Object.keys(s.size).map(Number).filter((n) => s.size[n].hands).sort((a, b) => a - b), left = s.hands - sizes.reduce((a, n) => a + s.size[n].hands, 0)
+  if (!sizes.length) return null
+  return <section><h3>By table size</h3><table className="sizes"><thead><tr><th className="l">Players</th><th>Hands</th>{BY_SIZE.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
+    <tbody>{sizes.map((n) => { const x = s.size[n], usual = typical(n); return <tr key={n}><td className="l">{n}</td><td>{x.hands.toLocaleString("en-US")}</td>
+      {BY_SIZE.map(([k]) => { const v = statValue(x, k); return <td key={k} className={x[k][1] < FEW ? "few" : ""}><b>{v == null ? "–" : pct(v, 0)}</b><small>usual {pct(usual[k], 0)}</small></td> })}</tr> })}</tbody></table>
+    <p className="note">Fewer players at the table means looser play is right. “Usual” is what the Balanced bot does at that size.{left > 0 && ` ${left.toLocaleString("en-US")} older hands were saved without a table size, so they count only in the totals.`}</p></section>
+}
 
 export default function Stats({ name, onBack }) {
   const [who, setWho] = useState(name.trim()), [typed, setTyped] = useState(name.trim()), [data, setData] = useState(null), [recent, setRecent] = useState([]), [only, setOnly] = useState("all")
@@ -36,6 +47,7 @@ export default function Stats({ name, onBack }) {
       <div className="where">{type ? <><b>{type.name}</b><br />{type.how}</> : <>Your player type shows after {TAG_HANDS} hands. {TAG_HANDS - total.hands} to go.</>}</div>
       <div className="pick"><span>Games</span>{[["all", "All"], ["live", "Live"], ["bots", "Against bots"]].map(([v, l]) => <button key={v} className={"chip " + (v === only ? "on" : "")} aria-pressed={v === only} onClick={() => setOnly(v)}>{l}</button>)}</div>
       <div className="rate"><div><b>{s.hands.toLocaleString("en-US")}</b><small>hands</small></div><div><b>{rows.length}</b><small>{rows.length === 1 ? "tournament" : "tournaments"}</small></div><div><b>{orbits ? pct(score / orbits) : "–"}</b><small>average score</small></div></div>
+      <BySize s={s} />
       {STATS.map((g) => <section key={g.group}><h3>{g.group}</h3><dl className="stats">{g.items.map((x) => <div key={x.key} className={few(s, x) ? "few" : ""}>
         <dt>{x.name}</dt><dd><b>{show(s, x)}</b><small>{chances(s, x)}</small></dd><p>{x.how}</p></div>)}</dl></section>)}
       <p className="note">Dimmed numbers come from fewer than {FEW} chances, so they can still swing a lot. Hands where the clock or the autopilot acted for you, and hands everyone folded to you in the big blind, aren't counted.</p>
