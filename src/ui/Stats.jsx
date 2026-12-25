@@ -35,7 +35,7 @@ export default function Stats({ name, onBack }) {
     {all.length > 0 && <>
       <div className="where">{type ? <><b>{type.name}</b><br />{type.how}</> : <>Your player type shows after {TAG_HANDS} hands. {TAG_HANDS - total.hands} to go.</>}</div>
       <div className="pick"><span>Games</span>{[["all", "All"], ["live", "Live"], ["bots", "Against bots"]].map(([v, l]) => <button key={v} className={"chip " + (v === only ? "on" : "")} aria-pressed={v === only} onClick={() => setOnly(v)}>{l}</button>)}</div>
-      <div className="rate"><div><b>{s.hands.toLocaleString("en-US")}</b><small>hands</small></div><div><b>{rows.length}</b><small>{rows.length === 1 ? "tournament" : "tournaments"}</small></div><div><b>{orbits ? pct(score / orbits) : "–"}</b><small>average matchpoints</small></div></div>
+      <div className="rate"><div><b>{s.hands.toLocaleString("en-US")}</b><small>hands</small></div><div><b>{rows.length}</b><small>{rows.length === 1 ? "tournament" : "tournaments"}</small></div><div><b>{orbits ? pct(score / orbits) : "–"}</b><small>average score</small></div></div>
       {STATS.map((g) => <section key={g.group}><h3>{g.group}</h3><dl className="stats">{g.items.map((x) => <div key={x.key} className={few(s, x) ? "few" : ""}>
         <dt>{x.name}</dt><dd><b>{show(s, x)}</b><small>{chances(s, x)}</small></dd><p>{x.how}</p></div>)}</dl></section>)}
       <p className="note">Dimmed numbers come from fewer than {FEW} chances, so they can still swing a lot. Hands where the clock or the autopilot acted for you, and hands everyone folded to you in the big blind, aren't counted.</p>

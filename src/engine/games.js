@@ -5,7 +5,8 @@ import { rngFrom, shuffle } from "./cards.js"
 import { createOrbit, startHand, act } from "./orbit.js"
 import { drawTypes, BOT_NAMES, BOTS } from "./profiles.js"
 import { countHand, emptyStats, userKey } from "./stats.js"
-import { scoreSeat, SB, BB, ANTE } from "./tournament.js"
+import { impPlaces } from "./imps.js"
+import { scoreSeat, blinds, bbOf, BB } from "./tournament.js"
 
 export const GAME = "game", GAME_SEATS = 6, MIN_DEALS = 6, MAX_DEALS = 120
 const CODE_CH = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -16,7 +17,7 @@ export const isGame = (t) => !!t && t.format === GAME && Array.isArray(t.opponen
 // The bots and their version are stored with the game so that everyone meets the same ones, whatever changes later.
 export function makeGame({ seed, ...rest }) {
   const r = rngFrom("game|" + seed), names = shuffle(BOT_NAMES.slice(), r), types = drawTypes(GAME_SEATS - 1, r, BOTS)
-  return { ...rest, seed, format: GAME, bots: BOTS, opponents: types.map((type, i) => ({ name: names[i], type })) }
+  return { ...rest, seed, format: GAME, bots: BOTS, bb: BB, opponents: types.map((type, i) => ({ name: names[i], type })) }
 }
 export const orbitCount = (t) => Math.ceil(t.deals / GAME_SEATS)
 // The last orbit is shorter when the deals don't divide evenly.
@@ -25,7 +26,7 @@ export const dealsInOrbit = (t, o) => Math.min(GAME_SEATS, t.deals - o * GAME_SE
 // Seats are redrawn every orbit, the same way at every player's table.
 export function gameSpec(t, o) {
   const all = [{ id: "me", name: "You", type: "balanced", human: true }, ...t.opponents.map((b, i) => ({ id: i, name: b.name, type: b.type, human: false }))]
-  return { key: `${t.seed}|${o}`, seats: shuffle(all, rngFrom(`seat|${t.seed}|${o}`)), stack: t.stack, sb: SB, bb: BB, ante: ANTE, hands: dealsInOrbit(t, o), bots: t.bots }
+  return { key: `${t.seed}|${o}`, seats: shuffle(all, rngFrom(`seat|${t.seed}|${o}`)), stack: t.stack, ...blinds(t), hands: dealsInOrbit(t, o), bots: t.bots }
 }
 export const mySeatIn = (st) => st.spec.seats.findIndex((s) => s.human)
 
@@ -51,20 +52,21 @@ export function scoreGame(t, slots, logs, cache = {}) {
       runs.push(cache[ck].st); if (!cache[ck].st.done) break
     }
     const ended = runs.filter((st) => st.done).length
-    return { key, name: s.name, pid: s.pid, at: s.at || 0, runs, ended, played: runs.reduce((a, st) => a + (st.done ? st.spec.hands : st.results.length), 0), done: ended === N, scores: Array(N).fill(null), pct: null, diff: 0 }
+    return { key, name: s.name, pid: s.pid, at: s.at || 0, runs, ended, played: runs.reduce((a, st) => a + (st.done ? st.spec.hands : st.results.length), 0), done: ended === N, scores: Array(N).fill(null), pct: null, diff: 0, imps: 0 }
   })
   for (let o = 0; o < N; o++) {
     const who = players.filter((p) => p.ended > o); if (who.length < 2) continue
-    scoreSeat(who.map((p) => p.runs[o].chips[mySeatIn(p.runs[o])])).forEach((s, i) => { who[i].scores[o] = s })
+    scoreSeat(who.map((p) => p.runs[o].chips[mySeatIn(p.runs[o])]), bbOf(t)).forEach((s, i) => { who[i].scores[o] = s })
   }
   // An orbit counts in proportion to its deals, so a short last orbit counts for less.
   for (const p of players) {
     let sum = 0, w = 0
-    p.scores.forEach((s, o) => { if (s) { const d = dealsInOrbit(t, o); sum += s.pct * d; w += d; p.diff += s.diff } })
+    p.scores.forEach((s, o) => { if (s) { const d = dealsInOrbit(t, o); sum += s.pct * d; w += d; p.diff += s.diff; p.imps += s.imps } })
     if (w) p.pct = sum / w
   }
   const finished = players.filter((p) => p.done).sort((a, b) => Math.round(((b.pct ?? 0) - (a.pct ?? 0)) * 1e9) || b.diff - a.diff || a.at - b.at)
-  finished.forEach((p, i) => { p.place = i + 1 })
+  const byImps = impPlaces(finished.map((p) => p.imps))
+  finished.forEach((p, i) => { p.place = i + 1; p.impPlace = byImps[i] })
   const playing = players.filter((p) => !p.done).sort((a, b) => b.played - a.played || a.at - b.at)
   return { orbits: N, players: [...finished, ...playing], finished: finished.length }
 }

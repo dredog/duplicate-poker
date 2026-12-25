@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { createECDH, randomBytes, createHash } from "node:crypto"
 import ece from "http_ece"
+import { tableKey } from "../src/engine/tournament.js"
 import { keys, seal, unseal, goodSub, GET, POST } from "../api/alerts.js"
 
 const SECRET = "a test secret that is long enough to use"
@@ -63,6 +64,12 @@ test("no alert when it isn't needed", async () => {
   // An address copied from another seat or tournament doesn't work.
   const ask = await game({ t: "tf" }); db["tourneys/tf/slots/4"] = db["tourneys/tf/slots/3"]
   assert.equal((await post({ ...ask, seat: 4 })).result, "no address"); assert.equal(pushes.length, 0)
+})
+test("events whose saved actions carry a prefix get alerts too", async () => {
+  const ask = { ...(await game({ t: "th" })), table: tableKey(0, 2, "n"), key: "h0_1" }; assert.equal(ask.table, "no0t2")
+  assert.equal((await post(ask)).result, "sent")
+  const text = JSON.parse(ece.decrypt(pushes[0].body, { version: "aes128gcm", privateKey: phone, authSecret: auth.toString("base64url") })); assert.match(text.title, /has started/)
+  assert.equal((await post({ ...ask, table: tableKey(10, 2, "n") })).result, "sent")
 })
 test("a refused alert can be tried again, and nonsense is turned away", async () => {
   const ask = await game({ t: "tg" }); refuse = 500; assert.equal((await post(ask)).result, "refused"); refuse = 0; assert.equal((await post(ask)).result, "sent")

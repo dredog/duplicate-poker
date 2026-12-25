@@ -8,15 +8,20 @@ your stack is compared with the players who sat in your seat, with your cards, a
 | Format | Players | Stages | Boards |
 | --- | --- | --- | --- |
 | Standard | 18 | 3 tables of 6 for 6 orbits, then 2 tables of 5 for 6 orbits | 66 |
+| No cut | 18 | 3 tables of 6 for 12 orbits. Everyone is compared with everyone else once or twice, and plays each seat twice | 72 |
 | Long | 18 | 3 tables of 6 for 8 orbits, then 2 tables of 5 for 8 orbits | 88 |
 | Three-stage | 28 | 4 tables of 7 for 5 orbits, 3 tables of 6 for 5 orbits, 2 tables of 5 for 6 orbits | 95 |
 
+- Changing the format of a listed tournament? Give its line in `src/schedule.js` a new `rev`, so moves from pages opened earlier are kept apart.
 - Every table in a stage has the same number of players. The size changes only between stages.
-- Stacks reset every orbit and carry from board to board inside it. Blinds are 5 and 10, plus a 10 big blind ante.
-- **Score** is the average of your matchpoint percentages over all orbits, earlier stages included. Ties go to "vs field", your big blinds won against the average of the others in your seat.
+- Stacks reset every orbit and carry from board to board inside it. Blinds are 1 and 2, plus a 2 big blind ante, and a full stack is 200. Events saved without a `bb` field were played with 5, 10 and 1,000 and keep those chips.
+- **Matchpoints (MP)** are what an orbit earns: 1 for each player in your seat you beat, ½ for each tie. Every orbit result is shown in MP.
+- **Overall score** is a percentage: your share of the possible MP in each orbit, averaged over all orbits, earlier stages included, so every orbit counts the same. Ties go to "vs field", your big blinds won against the average of the others in your seat.
+- **IMPs** are a second score, shown beside matchpoints with the place they would give. They never decide places, cuts or masterpoints. Each comparison in your seat becomes 0 to 16 International Match Points (2 bb is 1, 100 bb is 13, 150 bb is 16), the average is your orbit score, and orbits add up. The scale is in `src/engine/imps.js`.
 - Bots fill every seat nobody takes.
-- **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores 40% for each orbit missed. Both numbers are in `LATE` in `src/engine/tournament.js`.
-- **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit a weaker stand-in bot takes over until you come back.
+- **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores 40% and −1 IMP for each orbit missed. The numbers are `LATE` in `src/engine/tournament.js` and `MISSED_IMPS` in `src/engine/imps.js`.
+- **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit a weaker stand-in bot takes over, and the table is told. Press "I'm back next orbit" to play again from the next orbit.
+- **Switching apps:** a phone cuts the connection when the page is in the background. On return the page reconnects at once (`src/store/wake.js`), and if the table played on without you it goes straight to the current hand.
 
 ## Stand-alone games
 
@@ -32,6 +37,8 @@ An invite-only game opens from its link or its six-character code; it is unliste
 ## Player stats
 
 VPIP, PFR, 3-bet, aggression and the rest are counted after every orbit and saved under the player's username, with no password.
+
+During a tournament, tapping your place above the table opens the overall standings with everyone's VPIP and PFR in that event, bots included. They count scored orbits only, and leave out hands a bot or the clock played for a person.
 Two people using the same name share one set of stats. Hands where the clock or the autopilot acted for the player are left out.
 After 100 hands a player is tagged with the player type they play most like. `npm run types` measures the bots with the same stats, which is
 where the cut-offs in `playerType` come from, so run it again after changing the bots.
@@ -40,10 +47,10 @@ Each tournament's counts are saved as played, not worked out again later, becaus
 
 ## Masterpoints
 
-Official tournaments (`src/schedule.js`) award masterpoints to players with an account. The rules are in `src/engine/masterpoints.js` and follow the American Contract Bridge League's club games.
+Official tournaments (`src/schedule.js`) award masterpoints to players with an account. The rules are in `src/engine/masterpoints.js` and the ranks are the American Contract Bridge League's.
 
-- First place earns 0.20 for every four players, up to 2.50. Places two to five earn 70%, 50%, 35% and 20% of that, and lower places earn first place divided by their place. The top 40% of the field are paid. `level: "special"` doubles an event.
-- A bot, or a player without an account, counts as a quarter of a player when the field is sized. Bots keep their places and earn nothing.
+- First place earns 1 for every person who plays. Each place down to 4th earns 70% of the place above it, and each one after that 85%. The top 40% of the field, bots included, are paid. `level: "special"` doubles an event.
+- Bots add nothing to the value; they keep their places and earn nothing. People without an account add to the value but can't earn any.
 - An account must play at least half of its orbits itself, and counts once however many seats it took.
 - **After each official tournament** run `npm run award -- <tournament id>` and commit `src/awards.data.js`. It works the result out again, compares it with the saved one and checks who owns each username.
 - Totals come from that file only. Pages can write to the database, so nothing there is added to a total. Until a tournament is recorded, its awards show as waiting to be confirmed.
@@ -76,7 +83,7 @@ Set the six `VITE_FIREBASE_…` variables in Vercel, then paste `firestore.rules
 Test-mode rules from the first setup stop working after 30 days, so an older database will refuse everything until you do this.
 
 To list a tournament for everyone, add a line to `src/schedule.js`. Anyone can also set one up from the lobby.
-Adding `#<tournament id>` to the site address links straight to it.
+Adding `#<tournament id>` to the site address links straight to it. `#about` links to "What are duplicate poker tournaments?" (`src/ui/About.jsx`), which takes its numbers from the engine; update its text when the format or scoring changes.
 
 ### Turn alerts
 
@@ -103,6 +110,7 @@ is for friendly games, not for prizes.
 - `src/engine/charts.data.js` the Luckless Poker charts, and `src/engine/charts.tournament.js` the changes made to them from published tournament charts
 - **Changing the bots:** each tournament stores the bot version it was set up with (`bots`). Give any change to types, charts or bot decisions a new version in `profiles.js` and keep the old behaviour for the old number, or unfinished tournaments change while people are playing them. New tournaments must be created with `bots: BOTS`.
 - `src/engine/tournament.js` formats, scoring, cuts, late entry
+- `src/engine/imps.js` the IMP scale
 - `src/engine/games.js` stand-alone games: same bots for everyone, replay and scoring
 - `src/engine/movements.js` who sits where, made by `scripts/make-movements.mjs`
 - `src/engine/stats.js` what each player stat counts

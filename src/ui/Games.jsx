@@ -1,3 +1,4 @@
+import { bbOf } from "../engine/tournament.js"
 import { useEffect, useState } from "react"
 import { GAME_SEATS, MIN_DEALS, MAX_DEALS, orbitCount, dealsInOrbit } from "../engine/games.js"
 import { Page } from "./bits.jsx"
@@ -24,7 +25,7 @@ export function GameList({ games, mine, store, onOpen, onCreate, onCode }) {
   return <section className="games"><h3>Stand-alone games</h3>
     <p className="note">You against five bots, whenever you like. Everyone in a game gets the same cards and the same bots.</p>
     {shown.map(({ t, played }) => <button key={t.id} className="event solo" onClick={() => onOpen(t)}>
-      <span><b>{t.name}</b><small>{t.deals} deals · {t.stack / 10} bb{counts[t.id] != null ? ` · ${many(counts[t.id], "player")}` : ""}{t.public ? "" : " · invite only"}</small></span>
+      <span><b>{t.name}</b><small>{t.deals} deals · {t.stack / bbOf(t)} bb{counts[t.id] != null ? ` · ${many(counts[t.id], "player")}` : ""}{t.public ? "" : " · invite only"}</small></span>
       <span className="go"><b>{played == null ? "Play" : played >= t.deals ? "Results" : "Continue"}</b>{played != null && played < t.deals && <small>{played} of {t.deals} played</small>}</span></button>)}
     {!open.length && <p className="note">No public games right now.</p>}
     {open.length > 5 && <button className="link" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${open.length}`}</button>}
@@ -37,7 +38,7 @@ export function GameList({ games, mine, store, onOpen, onCreate, onCode }) {
 const rankOf = ({ t, played }) => (played == null ? 1 : played < t.deals ? 2 : 0)
 
 export function CreateGame({ name, onCreate, onBack }) {
-  const [title, setTitle] = useState(""), [deals, setDeals] = useState("24"), [stack, setStack] = useState(1000), [pub, setPub] = useState(false), [show, setShow] = useState(false), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
+  const [title, setTitle] = useState(""), [deals, setDeals] = useState("24"), [stack, setStack] = useState(FULL), [pub, setPub] = useState(false), [show, setShow] = useState(true), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
   const n = Number(deals), ok = Number.isInteger(n) && n >= MIN_DEALS && n <= MAX_DEALS, short = ok && n % GAME_SEATS
   const create = async () => {
     setBusy(true); setMsg("")

@@ -5,7 +5,7 @@
 //   POST { op: "turn", t, seat, table, key }  checks the saved game, then alerts that seat
 import { createCipheriv, createDecipheriv, createECDH, createHash, hkdfSync, randomBytes } from "node:crypto"
 import { generateRequestDetails } from "web-push"
-import { SCHEDULED } from "../src/schedule.js"
+import { SCHEDULED, amend } from "../src/schedule.js"
 
 const SITE = "https://duplicate-poker.vercel.app"
 const LASTS = 8 * 3600e3        // no alerts later than this after a tournament's start
@@ -61,13 +61,13 @@ const num = (f) => Number(f?.integerValue ?? f?.doubleValue ?? 0)
 const sent = new Map()
 const once = (id) => { const now = Date.now(); for (const [k, at] of sent) if (now - at > 10 * 60e3) sent.delete(k); if (sent.has(id)) return false; sent.set(id, now); return true }
 
-const ID = /^[\w-]{1,60}$/, TABLE = /^o\d{1,2}t\d$/, TURN = /^h\d{1,2}_\d{1,3}$/
+const ID = /^[\w-]{1,60}$/, TABLE = /^\w{0,10}o\d{1,2}t\d$/, TURN = /^h\d{1,2}_\d{1,3}$/
 const seatOk = (s) => Number.isInteger(s) && s >= 0 && s < 100
 
 async function turn(k, { t, seat, table, key, left }) {
   if (left) await new Promise((r) => setTimeout(r, LEFT_WAIT))
   const [slot, log, event] = await Promise.all([read(`tourneys/${t}/slots/${seat}`), read(`tourneys/${t}/logs/${table}`),
-    SCHEDULED.find((x) => x.id === t) || read(`tourneys/${t}`).then((d) => d && { name: d.name?.stringValue, startAt: num(d.startAt) })])
+    SCHEDULED.find((x) => x.id === t) || read(`tourneys/${t}`).then((d) => d && amend({ id: t, name: d.name?.stringValue, startAt: num(d.startAt) }))])
   const since = event ? Date.now() - event.startAt : -1
   if (since < 0 || since > LASTS) return "not running"
   if (!slot?.push?.stringValue || !num(slot.hid)) return "not away"
@@ -76,7 +76,7 @@ async function turn(k, { t, seat, table, key, left }) {
   if (!to || to.t !== t || to.seat !== seat || !goodSub(to.sub)) return "no address"
   const id = [t, seat, table, key].join("|")
   if (!once(id)) return "already sent"
-  const first = table.startsWith("o0t") && /^h0_[0-4]$/.test(key) // nobody acts twice in the first five actions
+  const first = /o0t\d$/.test(table) && /^h0_[0-4]$/.test(key) // nobody acts twice in the first five actions
   const req = generateRequestDetails(to.sub, JSON.stringify({
     title: first ? "The tournament has started. It's your turn." : "It's your turn", body: `${event.name || "Duplicate Poker"}. Tap to play before your time runs out.`, turn: id, t,
   }), {

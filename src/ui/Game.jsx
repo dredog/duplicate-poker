@@ -1,3 +1,4 @@
+import { bbOf } from "../engine/tournament.js"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createOrbit, startHand, act, seatName } from "../engine/orbit.js"
 import { decide } from "../engine/bots.js"
@@ -8,17 +9,18 @@ import { saveStats } from "../store/stats.js"
 import { PlayerTypes, useTypeName } from "./PlayerTag.jsx"
 import Table, { BetControls } from "./Table.jsx"
 import { orbitsText } from "./Games.jsx"
-import { Page, MiniCards, playDing, playChips, signed, tone, ord, pct } from "./bits.jsx"
+import { Imps } from "./Standings.jsx"
+import { Page, MiniCards, playDing, playChips, signed, tone, ord, pct, mpText, impText } from "./bits.jsx"
 
 const why = (e) => e.message || e.code || "no connection"
 
 // One stand-alone game: its front page, the table, and how each orbit compared.
 const keyOf = (pid) => pid.replace(/[^\w-]/g, "_")
 export default function Game({ t, store, who, setName, onExit, onProgress, onAccount }) {
-  const [data, setData] = useState(null), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [view, setView] = useState({ v: "home" }), [round, setRound] = useState(0), [taken, setTaken] = useState(false)
+  const [data, setData] = useState(null), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [view, setView] = useState({ v: "home" }), [round, setRound] = useState(0), [taken, setTaken] = useState(false), [lost, setLost] = useState(false)
   // A seat taken before signing in is still this player's, so look for any of their ids.
   const keys = who.pids.map(keyOf), me = keys.find((k) => data?.slots[k]) || keyOf(who.pid)
-  useEffect(() => store.watch(t.id, setData, () => setErr("The connection was lost. Close this page and open it again.")), [t.id, store])
+  useEffect(() => store.watch(t.id, (d) => { setLost(false); setData(d) }, () => setLost(true)), [t.id, store])
 
   // Actions not yet on the server. Each log holds the whole orbit so far, so sending the newest one is enough.
   const mine = useRef({}), sending = useRef(false), alive = useRef(true), [unsaved, setUnsaved] = useState(false)
@@ -54,7 +56,7 @@ export default function Game({ t, store, who, setName, onExit, onProgress, onAcc
   const scored = my?.scores.filter(Boolean).length
   useEffect(() => { if (my?.ended) saveStats(gameStats(t, my, Date.now())) }, [my?.ended, scored]) // eslint-disable-line
 
-  if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || "Loading…"}</p></Page>
+  if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || (lost ? "The game can't be reached yet. Still trying." : "Loading…")}</p></Page>
   const warn = (err || unsaved) && <div className="banner bad" role="alert">{unsaved ? "Your last actions aren't saved yet. Still trying, so keep this page open." : err}</div>
   const home = () => { setView({ v: "home" }); scrollTo(0, 0) }, play = () => { setErr(""); setView({ v: "play", o: my?.ended || 0 }) }
   const start = async () => {
@@ -73,14 +75,14 @@ export default function Game({ t, store, who, setName, onExit, onProgress, onAcc
 
   return <Page wide onBack={onExit} back="Back to the lobby">
     <div className="over">Stand-alone game · {t.public ? "public" : "invite only"}</div><h2>{t.name}</h2>
-    <p className="sub">{t.deals} deals: {orbitsText(t)}. {t.stack / 10} big blinds, reset each orbit.</p>{warn}
-    {my?.done && <div className="big">{my.pct != null ? <><b>{pct(my.pct)}</b><span>{ord(my.place)} of {res.finished} who {res.finished === 1 ? "has" : "have"} finished. This can move as more people play.</span></> : <span>You've played every deal. Your score appears when someone else plays these cards.</span>}</div>}
+    <p className="sub">{t.deals} deals: {orbitsText(t)}. {t.stack / bbOf(t)} big blinds, reset each orbit.</p>{warn}
+    {my?.done && <div className="big">{my.pct != null ? <><b>{pct(my.pct)}</b><span>overall score. {ord(my.place)} of {res.finished} who {res.finished === 1 ? "has" : "have"} finished. This can move as more people play.</span><p className={"imp-line " + tone(my.imps)}>{impText(my.imps)}, {ord(my.impPlace)} by IMPs</p></> : <span>You've played every deal. Your score appears when someone else plays these cards.</span>}</div>}
     {!my && !store.readOnly && <>{who.uid ? <p className="sub">Playing as <b className="hum">{who.name}</b></p> : <NameField first={who.name} setName={setName} />}
       {taken && <p className="bad" role="alert">{who.name} belongs to an account. If it's yours, <button className="link inline" onClick={onAccount}>sign in</button>. Otherwise pick another username.</p>}
       <button className="b green full" disabled={busy} onClick={start}>{busy ? "Joining…" : "Play"}</button><p className="note">Play at your own pace. You can leave and come back{who.uid ? " on any device you're signed in on" : " on this device"}.</p></>}
     {!my && store.readOnly && <p className="note">You can look here. To play, ask the owner to invite you as an Editor.</p>}
     {my && !my.done && <button className="b green full" onClick={play}>{my.played || my.runs.length ? `Continue: orbit ${my.ended + 1} of ${res.orbits}, ${my.played} of ${t.deals} deals played` : "Start playing"}</button>}
-    {my?.ended > 0 && <><h3>Your orbits</h3><div className="formats">{my.scores.slice(0, my.ended).map((s, o) => <button key={o} onClick={() => { setView({ v: "score", o }); scrollTo(0, 0) }}><b>Orbit {o + 1}</b><span className={s ? tone(s.pct - .5) : ""}>{s ? pct(s.pct) : "no comparison yet"}</span></button>)}</div></>}
+    {my?.ended > 0 && <><h3>Your orbits</h3><div className="formats">{my.scores.slice(0, my.ended).map((s, o) => <button key={o} onClick={() => { setView({ v: "score", o }); scrollTo(0, 0) }}><b>Orbit {o + 1}</b><span className={s ? tone(s.pct - .5) : ""}>{s ? `${mpText(s)} of ${s.of}` : "no comparison yet"}</span></button>)}</div></>}
     <Invite t={t} />
     <h3>Players</h3>
     {res.players.length ? <PlayerTypes names={res.players.map((p) => p.name)}><Board res={res} me={me} t={t} /></PlayerTypes> : <p className="note">Nobody has played yet. Be the first.</p>}
@@ -90,10 +92,10 @@ export default function Game({ t, store, who, setName, onExit, onProgress, onAcc
 }
 
 function Board({ res, me, t }) {
-  return <table className="stand"><thead><tr><th>#</th><th className="l">Player</th><th>Score</th><th>vs field</th></tr></thead>
+  return <table className="stand"><thead><tr><th>#</th><th className="l">Player</th><th>Score</th><th><abbr title="International Match Points, with the place they would give">IMPs</abbr></th><th>vs field</th></tr></thead>
     <tbody>{res.players.map((p) => <tr key={p.key} className={(p.key === me ? "me " : "") + (p.done ? "" : "below")}><td>{p.pct != null && p.place ? p.place : ""}</td>
       <td className="l">{p.key === me ? "You" : p.name}<TypeTag name={p.name} />{!p.done && <em className="tag">{p.played} of {t.deals} played</em>}</td>
-      <td><b>{p.pct != null ? pct(p.pct) : "–"}</b></td><td className={tone(p.diff)}>{p.pct != null ? signed(p.diff, 1) + " bb" : "–"}</td></tr>)}</tbody></table>
+      <td><b>{p.pct != null ? pct(p.pct) : "–"}</b></td><Imps r={p} show={p.pct != null} /><td className={tone(p.diff)}>{p.pct != null ? signed(p.diff, 1) + " bb" : "–"}</td></tr>)}</tbody></table>
 }
 
 const TypeTag = ({ name }) => { const type = useTypeName(name); return type ? <em className="tag human">{type}</em> : null }
@@ -160,15 +162,15 @@ function GameTable({ t, o, log, total, warn, onSave, onExit, onDone }) {
 // How my orbit compared. Only shown for orbits I've played, so it can't give away cards still to come.
 function GameScore({ t, res, me, o, warn, onBack, onNext }) {
   const s = me.scores[o], st = me.runs[o], seat = mySeatIn(st), stack = t.stack
-  const rows = res.players.filter((p) => p.ended > o).map((p) => ({ key: p.key, name: p.key === me.key ? "You" : p.name, st: p.runs[o], chips: p.runs[o].chips[seat] })).sort((a, b) => b.chips - a.chips)
+  const rows = res.players.filter((p) => p.ended > o).map((p) => ({ key: p.key, name: p.key === me.key ? "You" : p.name, st: p.runs[o], chips: p.runs[o].chips[seat], s: p.scores[o] })).sort((a, b) => b.chips - a.chips)
   const mine = rows.find((r) => r.key === me.key), others = rows.filter((r) => r !== mine), cols = others.slice(0, 4)
   const field = (i) => others.reduce((a, r) => a + r.st.results[i].net[seat], 0) / others.length
   return <Page wide onBack={onBack} back="Back to the game">
     <div className="over">{t.name}</div><h2>Orbit {o + 1} of {res.orbits}</h2>{warn}
-    <div className="big">{s ? <><b>{pct(s.pct)}</b><span>{s.of === 1 ? `matchpoints: you ${s.beat ? "beat" : s.tied ? "tied" : "lost to"} the one other player who held your cards` : `matchpoints: you beat ${s.beat} of the ${s.of} other players who held your cards${s.tied ? ` and tied ${s.tied}` : ""}`}</span></>
-      : <><b className={tone(mine.chips - stack)}>{signed((mine.chips - stack) / 10, 1)} bb</b><span>You're the first to play these cards. Your score appears when someone else does.</span></>}</div>
+    <div className="big">{s ? <><b>{mpText(s)}</b><span>out of {s.of}: {s.of === 1 ? `you ${s.beat ? "beat" : s.tied ? "tied" : "lost to"} the one other player who held your cards` : `you beat ${s.beat} of the ${s.of} other players who held your cards${s.tied ? ` and tied ${s.tied}` : ""}`}</span><p className={"imp-line " + tone(s.imps)}>{impText(s.imps)}{s.of > 1 ? ", the average of your comparisons" : ""}</p></>
+      : <><b className={tone(mine.chips - stack)}>{signed((mine.chips - stack) / bbOf(t), 1)} bb</b><span>You're the first to play these cards. Your score appears when someone else does.</span></>}</div>
     {others.length > 0 && <><h3>Same seat, same cards, same bots</h3>
-      <ul className="same">{rows.map((r) => { const d = mine.chips - r.chips; return <li key={r.key} className={r === mine ? "me" : ""}><span>{r.name}</span><span className="chips">{r.chips.toLocaleString("en-US")}<small className={tone(r.chips - stack)}>{signed((r.chips - stack) / 10, 1)} bb</small></span><span className={r === mine ? "" : tone(d)}>{r === mine ? "" : d > 0 ? "1 pt" : d === 0 ? "½ pt" : "0 pts"}</span></li> })}</ul></>}
+      <ul className="same">{rows.map((r) => <li key={r.key} className={r === mine ? "me" : ""}><span>{r.name}</span><span className="chips">{r.chips.toLocaleString("en-US")}<small className={tone(r.chips - stack)}>{signed((r.chips - stack) / bbOf(t), 1)} bb</small></span><span className={"res " + tone(r.s.pct - .5)}>{mpText(r.s)}<small>{impText(r.s.imps)}</small></span></li>)}</ul></>}
     <h3>Board by board, in chips</h3>
     <div className="scroll"><table className="boards"><thead><tr><th>Your cards</th><th>Seat</th><th>You</th>{others.length > 1 && <th>Average</th>}{cols.map((r) => <th key={r.key}>{r.name}</th>)}</tr></thead>
       <tbody>{st.results.map((h, i) => <tr key={i}><td><MiniCards cs={h.hole[seat]} /></td><td>{seatName((seat - h.btn + st.n) % st.n, st.n)}</td>
