@@ -21,6 +21,10 @@ export const impText = (n, d = 1) => `${signed(n, d)} ${Math.abs(n) === 1 ? "IMP
 // Matchpoints (MP) are for one orbit. An overall score is a percentage of the most possible. s: a score with pct and of.
 export const mpNum = (s) => String(+(s.pct * s.of).toFixed(1))
 export const mpText = (s) => `${mpNum(s)} MP`
+// Whether IMPs decide places in the event that this row, player or score line belongs to.
+export const onImps = (r) => r?.main === "imps"
+// The score that decides places, in short.
+export const mainText = (r) => (onImps(r) ? impText(r.imps) : pct(r.pct))
 export const tone = (n) => (n > 0 ? "up" : n < 0 ? "dn" : "")
 export const ord = (n) => { const t = n % 100; return n + (t > 10 && t < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th") }
 export const clockTime = (ms) => new Date(ms).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
