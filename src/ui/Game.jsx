@@ -56,7 +56,7 @@ export default function Game({ t, store, who, setName, onExit, onProgress, onAcc
   useEffect(() => { if (played != null) onProgress(t, played) }, [played]) // eslint-disable-line
 
   const scored = my?.scores.filter(Boolean).length
-  useEffect(() => { if (my?.ended) saveStats(gameStats(t, my, Date.now())) }, [my?.ended, scored]) // eslint-disable-line
+  useEffect(() => { if (my?.ended) saveStats(gameStats(t, my, Date.now(), res.players)) }, [my?.ended, scored]) // eslint-disable-line
 
   if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || (lost ? "The game can't be reached yet. Still trying." : "Loading…")}</p></Page>
   const warn = (err || unsaved) && <div className="banner bad" role="alert">{unsaved ? "Your last actions aren't saved yet. Still trying, so keep this page open." : err}</div>
