@@ -17,7 +17,7 @@ export const SCHEDULED = [
 // The daily tournament, at 10 PM Eastern. It runs only if somebody signs up, and closes if nobody has half an hour after the start.
 // To change it, add a line that starts on a later day. A line that has been played must stay as it is.
 const DAILY = [
-  { from: "2026-12-25", name: "Daily 10 PM Duplicate", format: "open", rev: "e", stack: 200, bb: 2, imps: 2, win: 1, bots: 6 },
+  { from: "2026-12-25", name: "Daily 10 PM Duplicate", format: "cut12", rev: "f", stack: 200, bb: 2, imps: 2, win: 1, bots: 6 },
 ]
 const DAY = 864e5, HOUR = 36e5, dayOf = (ms) => new Date(ms).toISOString().slice(0, 10)
 const eastern = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" })
