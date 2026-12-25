@@ -176,7 +176,7 @@ function Final({ res, slots, me, t, F, onExit }) {
     <h2>{my ? (my.place === 1 ? "You won the tournament" : `You finished ${ord(my.place)} of ${F.size}`) : `${res.standings[0].name} won`}</h2>
     {my && (onImps(my) ? <><div className="big"><b className={tone(my.imps)}>{impText(my.imps)}</b><span>in total over {my.n} orbits. 0 is an average score.</span><p className="imp-line">{pct(my.pct)} of the possible matchpoints, {ord(my.pctPlace)} by matchpoints</p></div>
       <h3>Your IMPs in each orbit</h3>
-      <div className="strip">{res.players[me].impOrbits.map((x, i) => <span key={i} title={`Orbit ${i + 1}: ${impText(x)}`}><i style={{ height: 28 + Math.max(-22, Math.min(22, x * 2)) }} className={tone(x)} /><small>{signed(x, 1)}</small></span>)}</div></>
+      <div className="strip">{res.players[me].impOrbits.map((x, i) => <span key={i} title={`Orbit ${i + 1}: ${impText(x)}`}><i style={{ height: 28 + Math.max(-22, Math.min(22, x * 2)) }} className={tone(x)} /><small>{signed(x, res.players[me].impOrbits.length > 8 ? 0 : 1)}</small></span>)}</div></>
       : <>
       <div className="big"><b>{pct(my.pct)}</b><span>overall score: your share of the possible matchpoints (MP), averaged over {my.n} orbits. 50% is an average score.</span><p className={"imp-line " + tone(my.imps)}>{impText(my.imps)}, {ord(my.impPlace)} by IMPs</p></div>
       <h3>Your MP in each orbit</h3>
