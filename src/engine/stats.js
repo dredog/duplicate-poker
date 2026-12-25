@@ -23,10 +23,16 @@ export const STATS = [
   ] },
 ]
 const KEYS = STATS.flatMap((g) => g.items.map((x) => x.key))
-export const emptyStats = () => ({ hands: 0, ...Object.fromEntries(KEYS.map((k) => [k, [0, 0]])) })
-export function addStats(a, b) {
+const counters = () => ({ hands: 0, ...Object.fromEntries(KEYS.map((k) => [k, [0, 0]])) })
+// `size` holds the same counters again for each number of seats at the table, because fewer players means looser play.
+export const emptyStats = () => ({ ...counters(), size: {} })
+function sum(a, b) {
   a.hands += b.hands || 0
   for (const k of KEYS) if (b[k]) { a[k][0] += b[k][0]; a[k][1] += b[k][1] }
+}
+export function addStats(a, b) {
+  sum(a, b)
+  for (const n in b.size) sum((a.size[n] = a.size[n] || counters()), b.size[n])
   return a
 }
 // null when there was never a chance to do it.
@@ -36,10 +42,10 @@ export const statValue = (s, k) => (s[k][1] ? s[k][0] / s[k][1] : null)
 export function countHand(h, s, c) {
   const mine = h.hist.filter((x) => x.s === s)
   if (!mine.length || mine.some((x) => x.auto)) return c
-  const add = (k, did) => { c[k][1]++; if (did) c[k][0]++ }
-  const n = h.start.length, off = (s - h.btn + n) % n
+  const n = h.start.length, off = (s - h.btn + n) % n, both = [c, (c.size[n] = c.size[n] || counters())]
+  const add = (k, did) => both.forEach((x) => { x[k][1]++; if (did) x[k][0]++ })
   const pre = h.hist.filter((x) => x.st === 0), flop = h.hist.filter((x) => x.st === 1)
-  c.hands++
+  both.forEach((x) => { x.hands++ })
   const myPre = pre.filter((x) => x.s === s)
   if (myPre.length) {
     add("vpip", myPre.some((x) => x.a === "c" || x.a === "r"))
@@ -72,7 +78,7 @@ export function countHand(h, s, c) {
   for (const x of mine) if (x.st > 0 && x.a !== "x") {
     const hit = x.a === "b" || x.a === "r"
     add("afq", hit)
-    if (hit) c.af[0]++; else if (x.a === "c") c.af[1]++
+    if (hit || x.a === "c") both.forEach((b) => { b.af[hit ? 0 : 1]++ })
   }
   const shown = h.showdown && !h.folded[s]
   if (!myPre.some((x) => x.a === "f") && (flop.length || h.showdown)) {
@@ -106,18 +112,35 @@ export function statRecord(t, res, id, now) {
 // Is record `a` further along than `b`? A finished tournament is never replaced.
 export const isNewer = (a, b) => !b || (!b.place && a.hands >= b.hands && a.orbits >= b.orbits && (a.hands > b.hands || a.orbits > b.orbits || a.place > 0))
 
+// What the Balanced bot plays at each table size, with the ante: the yardstick for "loose" and "tight".
+// `npm run types` prints these. Run it again after changing the bots.
+export const TYPICAL = {
+  4: { vpip: .44, pfr: .26, three: .11 }, 5: { vpip: .37, pfr: .22, three: .09 }, 6: { vpip: .32, pfr: .19, three: .08 },
+  7: { vpip: .28, pfr: .17, three: .07 }, 8: { vpip: .27, pfr: .16, three: .07 }, 9: { vpip: .26, pfr: .14, three: .065 },
+}
+export const typical = (n) => TYPICAL[Math.max(4, Math.min(9, n))]
+// VPIP compared with the Balanced bot at the same mix of table sizes: 1 is the same, 1.3 is 30% looser.
+// Hands saved before sizes were kept count as 6-player tables, the usual size then.
+function normalVpip(s) {
+  let sum = 0, split = 0
+  for (const n in s.size) { const k = s.size[n].vpip[1]; sum += k * typical(+n).vpip; split += k }
+  return s.vpip[1] ? (sum + Math.max(0, s.vpip[1] - split) * TYPICAL[6].vpip) / s.vpip[1] : TYPICAL[6].vpip
+}
+export const looseness = (s) => (statValue(s, "vpip") || 0) / normalVpip(s)
+
 // Which of the site's player types someone plays most like, as a key of TYPES, or null with too few hands.
 // VPIP, PFR and aggression decide it, because they settle soonest and say the most about a player.
-// The cut-offs come from measuring the bots with these same stats at 5 to 7 players with an ante, where
-// everyone plays more hands than in the usual 6-max guides. `npm run types` prints the measurements.
-export const TAG_HANDS = 100
+// Each bot type keeps nearly the same VPIP relative to Balanced at every table size, so the cut-offs do too.
+// Hands needed before anything is said about a player's tendencies: the type tag, the coach's advice and practice.
+export const TAG_HANDS = 500
 export function playerType(s) {
   if (s.hands < TAG_HANDS) return null
-  const vpip = statValue(s, "vpip") || 0, pfr = statValue(s, "pfr") || 0, limp = statValue(s, "limp") || 0, afq = statValue(s, "afq") ?? .45
-  if (vpip < .21) return "nit"
-  if (pfr < vpip * .42) return limp > .25 ? "limper" : "station"
-  if (vpip > .37 && afq > .52) return "maniac"
-  if (vpip > .36 && afq < .35) return "station"
-  if (vpip < .28 && afq > .47) return "tag"
+  const vpip = statValue(s, "vpip") || 0, pfr = statValue(s, "pfr") || 0, limp = statValue(s, "limp") || 0, afq = statValue(s, "afq") ?? .45, loose = looseness(s)
+  if (loose < .67) return "nit"
+  if (pfr < vpip * .42) return limp > .8 * normalVpip(s) ? "limper" : "station" // people limp more at smaller tables too
+  if (loose > 1.3 && afq > .62) return "maniac"
+  if (loose > 1.1 && afq > .53) return "lag"
+  if (loose > 1.14 && afq < .35) return "station"
+  if (loose < .89 && afq > .47) return "tag"
   return "balanced"
 }
