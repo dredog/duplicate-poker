@@ -12,7 +12,7 @@ test("differences in big blinds follow the scale, and every number of IMPs can c
 })
 test("each comparison is converted first and averaged after", () => {
   assert.equal(crossImps(1500, [1000, 1400], 10), (8 + 3) / 2)
-  assert.deepEqual(scoreSeat([1500, 1000, 1400]).map((s) => s.imps), [5.5, -7.5, 2])   // 8+3, -8-7, -3+7, halved
+  assert.deepEqual(scoreSeat([1500, 1000, 1400], 10).map((s) => s.imps), [5.5, -7.5, 2])   // 8+3, -8-7, -3+7, halved
 })
 test("equal IMP totals share a place", () => assert.deepEqual(impPlaces([3, 7.5, 3, -1]), [2, 1, 2, 4]))
 
