@@ -38,7 +38,7 @@ export default function Table({ st, me, auto, reveal }) {
   </div>
 }
 
-// How far one tap moves the bet: a round number, 5 to 10% of the pot once it reaches 50. A pot of 300 gives 25.
+// How far one tap moves the bet: a round number, roughly 4 to 10% of most pots. A pot of 300 gives 25.
 const stepFor = (pot) => [100, 50, 25, 10].find((n) => n <= pot / 10) || 5
 
 // Holding repeats, and after a second or so moves five steps at a time.
