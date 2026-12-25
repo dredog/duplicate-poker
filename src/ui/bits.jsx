@@ -34,6 +34,15 @@ export const ord = (n) => { const t = n % 100; return n + (t > 10 && t < 14 ? "t
 export const clockTime = (ms) => new Date(ms).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 
 export function useNow(every = 1000) { const [n, set] = useState(Date.now()); useEffect(() => { const i = setInterval(() => set(Date.now()), every); return () => clearInterval(i) }, [every]); return n }
+// How long a finished board stays up before the next one is dealt.
+export const PAUSE = 4000
+// True once `key` has been the same for `ms`. Drawing the page again meanwhile doesn't start the wait over.
+export function useHeld(key, ms) {
+  const [held, setHeld] = useState("")
+  useEffect(() => { if (!key) return; const i = setTimeout(() => setHeld(key), ms); return () => clearTimeout(i) }, [key, ms])
+  return !!key && held === key
+}
+export const NextUp = ({ last }) => <p className="next-up">{last ? "The orbit's score is next" : "Next board coming up"}<i aria-hidden="true" style={{ animationDuration: PAUSE + "ms" }} /></p>
 export function Countdown({ to }) {
   const s = Math.max(0, Math.ceil((to - useNow()) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, z = (n) => String(n).padStart(2, "0")
   return <span className="count">{h > 0 ? h + ":" : ""}{z(m)}:{z(s % 60)}</span>

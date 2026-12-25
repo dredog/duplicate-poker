@@ -7,12 +7,12 @@ import { replay, gameSpec, scoreGame, gameStats, mySeatIn, dealsInOrbit, mergeLo
 import { seatOf } from "../store/index.js"
 import { saveStats } from "../store/stats.js"
 import { PlayerTypes, useTypeName } from "./PlayerTag.jsx"
-import { HandSheet, BoardRow, Net } from "./Hands.jsx"
+import { HandSheet, BoardRow, Net, PastHands, myOrbit } from "./Hands.jsx"
 import Table, { BetControls } from "./Table.jsx"
 import { orbitsText } from "./Games.jsx"
 import { ScoreHeads, ScoreCells } from "./Standings.jsx"
 import { OrbitScore, OrbitCell } from "./Score.jsx"
-import { Page, Back, playDing, playChips, signed, tone, ord, pct, mpText, impText, onImps, mainText, leadText, leadTone } from "./bits.jsx"
+import { Page, Back, playDing, playChips, signed, tone, ord, useHeld, NextUp, PAUSE, pct, mpText, impText, onImps, mainText, leadText, leadTone } from "./bits.jsx"
 
 const why = (e) => e.message || e.code || "no connection"
 
@@ -71,7 +71,7 @@ export default function Game({ t, store, who, setName, onExit, onProgress, onAcc
   // The orbit is fixed when play starts: the last board is saved, and so counted, before its result has been read.
   if (view.v === "play" && my) {
     const o = view.o
-    return <GameTable key={o + "|" + round} t={t} o={o} log={logs[me]?.["o" + o]} total={res.orbits} warn={warn} onSave={save} onExit={home} onDone={() => { setView({ v: "score", o, next: true }); scrollTo(0, 0) }} />
+    return <GameTable key={o + "|" + round} t={t} o={o} past={() => Array.from({ length: o }, (_, i) => gameOrbit(res, my, i))} reveal={t.reveal || my.done} log={logs[me]?.["o" + o]} total={res.orbits} warn={warn} onSave={save} onExit={home} onDone={() => { setView({ v: "score", o, next: true }); scrollTo(0, 0) }} />
   }
   if (view.v === "score" && my && my.ended > view.o) return <GameScore t={t} res={res} me={my} o={view.o} warn={warn} onBack={home} onNext={view.next ? (my.done ? home : play) : null} />
 
@@ -121,11 +121,12 @@ function Invite({ t }) {
 }
 
 // The table for one orbit. Nobody else is waiting, so there is no clock.
-function GameTable({ t, o, log, total, warn, onSave, onExit, onDone }) {
-  const run = useRef(null), [, bump] = useState(0), redraw = () => bump((n) => n + 1), [ack, setAck] = useState(false), [fast, setFast] = useState(false)
+function GameTable({ t, o, past, reveal, log, total, warn, onSave, onExit, onDone }) {
+  const run = useRef(null), [, bump] = useState(0), redraw = () => bump((n) => n + 1), [fast, setFast] = useState(false)
   if (!run.current) run.current = { st: log ? replay(t, o, log) : createOrbit(gameSpec(t, o)), log: log || "" }
   const R = run.current, st = R.st, me = mySeatIn(st), over = st.phase === "handOver", h = st.last, busted = !st.done && st.start[me] <= 0
   const myTurn = st.phase === "play" && st.toAct === me
+  const shown = useHeld(over ? "h" + st.hand : "", PAUSE)
   const take = (a) => { if (st.phase !== "play") return; act(st, a); R.log += a + "," }
   const move = (a) => { if (st.phase !== "play" || st.toAct !== me) return; take(a); onSave(o, R.log); redraw() }
 
@@ -133,8 +134,8 @@ function GameTable({ t, o, log, total, warn, onSave, onExit, onDone }) {
     if (st.done) { onDone(); return }
     if (over) {
       onSave(o, R.log)
-      if (!busted && !ack) return
-      const i = setTimeout(() => { setAck(false); setFast(false); if (st.phase === "handOver") startHand(st); redraw() }, 40); return () => clearTimeout(i)
+      if (!busted && !shown) return
+      const i = setTimeout(() => { setFast(false); if (st.phase === "handOver") startHand(st); redraw() }, 40); return () => clearTimeout(i)
     }
     if (myTurn) return
     const k = st.hand + "_" + st.k
@@ -148,31 +149,38 @@ function GameTable({ t, o, log, total, warn, onSave, onExit, onDone }) {
 
   const hands = st.spec.hands, net = st.chips[me] + (st.phase === "play" ? st.total[me] : 0) - st.spec.stack
   return <div className="play"><div className="top"><header className="bar"><Back onBack={onExit} label="Back to the game" /><span>{t.name}</span></header>
-    <div className="info"><span>Orbit {o + 1}/{total} · Board {st.hand + 1}/{hands}</span><span>This orbit <b className={tone(net)}>{signed(net)}</b></span></div></div>
+    <div className="info"><span>Orbit {o + 1}/{total} · Board {st.hand + 1}/{hands}</span><span>This orbit <b className={tone(net)}>{signed(net)}</b></span>
+      <PastHands orbits={() => [...past(), myOrbit(st, o, 0, "me")]} any={o > 0 || st.results.length > 0} reveal={reveal} turn={myTurn} /></div></div>
     {warn}
     <Table st={st} me={me} auto={{}} reveal={t.reveal} />
     <div className="dock">
       {over ? <div className="result"><div><b>{h.winners.map((w) => (w === me ? "You" : st.spec.seats[w].name)).join(" and ") || "Nobody"}</b> {h.winners.length > 1 ? "split" : h.winners[0] === me ? "win" : "wins"} {h.pot}{h.showdown ? `. Best hand: ${h.names[h.winners[0]].toLowerCase()}` : ""}</div>
         <div className={"net " + tone(h.net[me])}>{signed(h.net[me])} this board</div>
-        {!busted && <button className="b green" autoFocus onClick={() => setAck(true)}>{st.hand + 1 >= hands ? "Score this orbit" : "Next board"}</button>}</div>
+        {!busted && <NextUp key={st.hand} last={st.hand + 1 >= hands} />}</div>
         : myTurn ? <BetControls st={st} onAct={move} left={null} />
           : busted ? <p className="sub">You're out of chips for this orbit.</p>
             : st.folded[me] && !fast ? <button className="b slate" onClick={() => setFast(true)}>Skip to the result</button> : <p className="sub"> </p>}
     </div></div>
 }
 
+// Everyone's tables in an orbit I've finished, mine first, in the form Hands.jsx reads.
+const gameOrbit = (res, me, o) => ({ n: o + 1, first: 0, seat: mySeatIn(me.runs[o]), tables: [me, ...res.players.filter((p) => p !== me && p.ended > o)].map((p) => {
+  const st = p.runs[o], name = p === me ? "You" : p.name
+  return { key: p.key, label: p === me ? "Your table" : `${name}'s table`, spec: st.spec, results: st.results, names: st.spec.seats.map((x) => (x.human ? name : x.name)) }
+}) })
+
 // How my orbit compared. Only shown for orbits I've played, so it can't give away cards still to come.
 function GameScore({ t, res, me, o, warn, onBack, onNext }) {
   const s = me.scores[o], st = me.runs[o], seat = mySeatIn(st), stack = t.stack
   const rows = res.players.filter((p) => p.ended > o).map((p) => ({ key: p.key, name: p.key === me.key ? "You" : p.name, st: p.runs[o], chips: p.runs[o].chips[seat], s: p.scores[o] })).sort((a, b) => b.chips - a.chips)
   const mine = rows.find((r) => r.key === me.key), others = rows.filter((r) => r !== mine), cols = others.slice(0, 4)
-  const [open, setOpen] = useState(null), all = [mine, ...others]
-  const tables = all.map((r) => ({ key: r.key, label: r === mine ? "Your table" : `${r.name}'s table`, spec: r.st.spec, results: r.st.results, names: r.st.spec.seats.map((x) => (x.human ? r.name : x.name)) }))
+  const [open, setOpen] = useState(null), { tables } = gameOrbit(res, me, o)
   const field = (i) => others.reduce((a, r) => a + r.st.results[i].net[seat], 0) / others.length
   return <Page wide onBack={onBack} back="Back to the game">
     <div className="over">{t.name}</div><h2>Orbit {o + 1} of {res.orbits}</h2>{warn}
     {s ? <OrbitScore s={s} imps={onImps(me)} />
       : <div className="big"><b className={tone(mine.chips - stack)}>{signed((mine.chips - stack) / bbOf(t), 1)} bb</b><span>You're the first to play these cards. Your score appears when someone else does.</span></div>}
+    {others.length > 0 && <><h3>Full standings</h3><PlayerTypes names={res.players.map((p) => p.name)}><Board res={res} me={me.key} t={t} /></PlayerTypes></>}
     {others.length > 0 && <><h3>Same seat, same cards, same bots</h3>
       <ul className="same">{rows.map((r) => <li key={r.key} className={r === mine ? "me" : ""}><span>{r.name}</span><span className="chips">{r.chips.toLocaleString("en-US")}<small className={tone(r.chips - stack)}>{signed((r.chips - stack) / bbOf(t), 1)} bb</small></span>{r.s && <OrbitCell s={r.s} imps={onImps(me)} />}</li>)}</ul></>}
     <h3>Board by board, in chips</h3>
@@ -182,6 +190,6 @@ function GameScore({ t, res, me, o, warn, onBack, onNext }) {
         <Net h={h} seat={seat} />{others.length > 1 && <td className={tone(field(i))}>{signed(field(i))}</td>}{cols.map((r) => <Net key={r.key} h={r.st.results[i]} seat={seat} />)}</BoardRow>)}</tbody></table></div>
     {open != null && <HandSheet tables={tables} board={open} setBoard={setOpen} seat={seat} title={`Orbit ${o + 1}`} reveal={t.reveal || me.done} />}
     {dealsInOrbit(t, o) < st.n && <p className="note">This orbit has {dealsInOrbit(t, o)} {dealsInOrbit(t, o) === 1 ? "deal" : "deals"} instead of {st.n}, so it {onImps(me) ? "counts for less in your matchpoint score" : "counts for less in your final score"}.</p>}
-    {onNext && <button className="b green full" onClick={onNext}>{me.done ? "See the standings" : "Next orbit"}</button>}
+    {onNext && <button className="b green full stay" onClick={onNext}>{me.done ? "See the standings" : "Next orbit"}</button>}
   </Page>
 }

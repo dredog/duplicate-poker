@@ -21,6 +21,8 @@ h3{font-size:16px;margin-top:6px}
 .check{display:flex;gap:10px;align-items:center;font-size:15px}.check input{width:20px;height:20px;accent-color:var(--gold)}
 .b{border:0;border-radius:10px;padding:11px 18px;min-height:46px;font-weight:700;color:#fff}
 .full{width:100%}
+/* Stays in view at the bottom of a long page. */
+.stay{position:sticky;bottom:10px;z-index:2;box-shadow:0 0 0 10px #10141b}
 .green{background:linear-gradient(135deg,#23914f,#1a7340)}.blue{background:linear-gradient(135deg,#2577ab,#1a5276)}.slate{background:#2c3e50}.red{background:#8a2020}.orange{background:linear-gradient(135deg,#b95f12,#a04400)}.purple{background:#77399a}
 .event{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;background:rgba(241,196,15,.08);border:1px solid rgba(241,196,15,.45);border-radius:12px;padding:14px}
 .event small,.go small{display:block;color:var(--dim);font-size:13px}.go{text-align:right;flex:none}
@@ -78,7 +80,9 @@ details{border-top:1px solid var(--line);padding-top:10px}summary{cursor:pointer
 .presets{grid-column:1/-1;display:flex;gap:6px}.presets .chip{flex:1 1 0;padding:4px 2px;min-height:36px;white-space:nowrap}
 .size{display:flex;gap:6px;align-items:center}.size input{flex:1.3 1 0;width:0;height:44px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;padding:4px;text-align:center;font-size:18px;appearance:textfield;-moz-appearance:textfield}.size input::-webkit-inner-spin-button{appearance:none;margin:0}
 .step{-webkit-tap-highlight-color:transparent;flex:1 1 0;height:44px;background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:10px;font-size:26px;font-weight:700;line-height:1;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.step:active{background:rgba(241,196,15,.25)}
-.result{text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center;line-height:1.35}.net{font-size:20px;font-weight:700}.result .b{min-width:200px}
+.result{text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center;line-height:1.35}.net{font-size:20px;font-weight:700}
+.next-up{color:var(--dim);font-size:14px;margin-top:6px}.next-up i{display:block;height:3px;margin-top:5px;border-radius:2px;background:var(--gold);transform-origin:left}
+@media(prefers-reduced-motion:no-preference){.next-up i{animation:next-up linear forwards}}@keyframes next-up{from{transform:scaleX(0)}}
 /* Very short phones: slightly smaller buttons. */
 @media(max-height:520px) and (max-width:559px){.dock{height:132px;padding-top:4px}.dock.timed{height:150px}.controls{gap:5px 8px}.controls .b{min-height:44px}.presets .chip{min-height:32px}.controls .b.purple{min-height:40px}.size input,.step{height:40px}.play .banner{font-size:13px;padding:3px 8px}}
 /* Laptops and tablets: one line above the table, two rows of controls below it. */

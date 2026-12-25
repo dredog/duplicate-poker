@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { fieldAfter, orbitsIn } from "../engine/tournament.js"
 import { eventStats } from "../engine/stats.js"
 import Standings, { cutLines } from "./Standings.jsx"
+import { CloseButton } from "./Hands.jsx"
 import { ord, mainText } from "./bits.jsx"
 
 export const StyleNote = () => <p className="note">VPIP is the share of hands a player chose to put chips in before the flop. PFR is the share they raised before the flop. Both cover this event only, and can swing a lot over so few hands.</p>
@@ -18,7 +19,7 @@ function Sheet({ res, g, stage, F, me, reveal, turn, left, onClose }) {
   useEffect(() => { box.current.showModal() }, [])
   return <dialog className="sheet" ref={box} aria-label="Overall standings" onClose={onClose} onClick={(e) => { if (e.target === box.current) box.current.close() }}>
     <div className="sheet-in">
-      <header><h2>Overall standings</h2><button className={"b " + (turn ? "green" : "slate")} onClick={() => box.current.close()}>{turn ? `Your turn${left != null ? ` (${left})` : ""}` : "Close"}</button></header>
+      <header><h2>Overall standings</h2><CloseButton turn={turn} left={left} onClick={() => box.current.close()} /></header>
       <Standings rows={rows} me={me} cuts={cutLines(F, stage)} reveal={reveal} stats={stats} caption={`After ${g} of ${orbitsIn(F)} orbits. Updates when an orbit is scored.`} />
       <StyleNote />
     </div></dialog>

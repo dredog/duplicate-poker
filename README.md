@@ -46,6 +46,8 @@ Two people using the same name share one set of stats. Hands where the clock or 
 Every stat is also counted for each table size, because fewer players means looser play, and the stats page shows VPIP, PFR and 3-bet
 for each size beside what the Balanced bot does there (`TYPICAL` in `stats.js`).
 
+The front page box (average, tournaments, best finish) comes from the same records. For an account it is read from the server, so it is the same on every device. Without an account it covers only what that username played in this browser. Unfinished games and joined stand-alone games are also kept apart by username (`src/store/saved.js`).
+
 The stats page can be limited to the last 1, 2, 3, 6 or 12 months. In events, the type beside a player's name comes from their last month of play.
 
 After 500 hands a player is tagged with the player type they play most like. `npm run types` measures the bots with the same stats, which is

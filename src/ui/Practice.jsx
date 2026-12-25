@@ -19,7 +19,7 @@ export const Plans = ({ read, title }) => {
 
 export default function PracticeSetup({ name, onStart, onBack, saved, onResume }) {
   const user = userKey(name), [data, setData] = useState(null)
-  useEffect(() => { let on = true; loadStats(user).then((d) => on && setData(d)); return () => { on = false } }, [user])
+  useEffect(() => { let on = true; setData(null); loadStats(user).then((d) => on && setData(d)); return () => { on = false } }, [user])
   if (!data) return <Page onBack={onBack}><h2>Practice</h2><p className="sub">Loading your stats…</p></Page>
   const stats = data.rows.reduce(addStats, emptyStats()), coach = data.rows.reduce((c, r) => addCoach(c, r.coach), emptyCoach()), known = startRead(stats, coach), read = readOf(...mergeRead(known, emptyStats(), emptyCoach()))
   const ready = stats.hands >= TAG_HANDS, any = plans(read).length > 0

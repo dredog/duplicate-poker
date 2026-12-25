@@ -40,7 +40,7 @@ const CHART = [
 
 export default function Coach({ name, onBack, onStats, onPractice }) {
   const user = userKey(name), [data, setData] = useState(null)
-  useEffect(() => { let on = true; if (user) loadStats(user).then((d) => on && setData(d)); return () => { on = false } }, [user])
+  useEffect(() => { let on = true; setData(null); if (user) loadStats(user).then((d) => on && setData(d)); return () => { on = false } }, [user])
   if (!user) return <Page onBack={onBack}><h2>Your coach</h2><p className="sub">Enter a username in the lobby first. Your games are saved under it.</p></Page>
   if (!data) return <Page onBack={onBack}><h2>Your coach</h2><p className="sub">Loading…</p></Page>
   const rows = data.rows, stats = rows.reduce(addStats, emptyStats()), coach = rows.reduce((c, r) => addCoach(c, r.coach, { t: r.title || "Against bots" }), emptyCoach())
