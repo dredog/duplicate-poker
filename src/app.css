@@ -125,6 +125,9 @@ form{display:flex;flex-direction:column;gap:14px}
 .code{flex-direction:row}.code input{flex:1 1 150px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:16px}.code .b{flex:0 0 90px}
 .whoami{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:10px;padding:4px 14px}.whoami b{color:var(--gold)}
 .admin .boards td:nth-child(3){font-weight:400}.admin .boards td:nth-child(2),.admin .boards th:nth-child(2){text-align:right}.admin .boards td:first-child{white-space:nowrap}
+/* front page: small tabs at the top, and the line under the title, sized to stay on one line. The line is up to 27em wide in the fonts phones have. */
+.tabs{display:flex;justify-content:flex-end;gap:6px;margin:-12px 0 0}.tabs b{color:var(--gold);font-variant-numeric:tabular-nums}
+.tag-line{white-space:nowrap;margin:0 -12px;font-size:min(15px,calc((100vw - 30px)/27))}
 /* what are duplicate poker tournaments? */
 .link.what{color:var(--gold);text-decoration:underline;text-underline-offset:3px;margin-top:-10px}
 .about{display:flex;flex-direction:column;gap:14px}.about h3{font-size:20px;color:var(--gold);margin-top:10px}.about h4{font-size:16px}.about ol{padding-left:22px;display:grid;gap:8px}.about div>p{margin-top:6px}.about p .link{color:var(--gold);text-decoration:underline;padding:0}

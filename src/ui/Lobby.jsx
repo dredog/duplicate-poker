@@ -3,14 +3,13 @@ import { BB, FULL, STACKS, FORMATS, boardsIn, orbitsIn } from "../engine/tournam
 import { rating, tier } from "../engine/rating.js"
 import { GameList } from "./Games.jsx"
 import { mpOf, mps } from "./Masterpoints.jsx"
-import { rankOf } from "../engine/masterpoints.js"
 import { Page, Countdown, clockTime, useNow, mainText, ord } from "./bits.jsx"
 
 const shape = (f) => f.stages.map((s) => `${s.tables} tables of ${s.seats} for ${s.orbits} orbits`).join(", then ")
 const Formats = ({ val, set }) => <div className="formats" role="radiogroup" aria-label="Length">{Object.entries(FORMATS).map(([k, f]) => <button key={k} role="radio" aria-checked={k === val} className={k === val ? "on" : ""} onClick={() => set(k)}><b>{f.name}</b><span>{f.size} players · {boardsIn(f)} boards</span><small>{shape(f)}</small></button>)}</div>
 export const Stacks = ({ val, set }) => <div className="pick"><span>Stack each orbit</span>{STACKS.map((v) => <button key={v} className={"chip " + (v === val ? "on" : "")} aria-pressed={v === val} onClick={() => set(v)}>{v / BB} bb</button>)}</div>
 
-export default function Lobby({ name, setName, acct, onAccount, history, saved, onSolo, onResume, live, store, onOpen, onCreate, onAbout, onDefs, onStats, onCoach, onPractice, onMasterpoints, onAdmin, games, myGames, onGame, onNewGame, onCode, notice }) {
+export default function Lobby({ name, setName, acct, onAccount, history, saved, onSolo, onResume, live, store, onOpen, onCreate, onAbout, onStats, onCoach, onPractice, onMasterpoints, onAdmin, games, myGames, onGame, onNewGame, onCode, notice }) {
   const [mode, setMode] = useState(""), [fmt, setFmt] = useState("standard"), [stack, setStack] = useState(FULL), [show, setShow] = useState(true), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
   const [title, setTitle] = useState(""), [when, setWhen] = useState("5"), [at, setAt] = useState("")
   const now = useNow(5000), r = rating(history), best = history.length ? Math.min(...history.map((h) => h.place)) : null
@@ -34,7 +33,9 @@ export default function Lobby({ name, setName, acct, onAccount, history, saved, 
   // Official tournaments go at the top; practices and ones players set up go at the bottom in another color.
   const others = store ? upcoming.filter((t) => !t.official) : []
   const event = (t) => <button key={t.id} className={"event" + (t.official ? "" : " made")} onClick={need(() => onOpen(t))}><span><b>{t.name}</b><small>{clockTime(t.startAt)} · {FORMATS[t.format].size} seats · {boardsIn(FORMATS[t.format])} boards</small></span><span className="go">{t.startAt > now ? <><Countdown to={t.startAt} /><small>open the lobby</small></> : <><b>Started</b><small>open</small></>}</span></button>
+  const mp = mpOf(acct?.name)
   return <Page>
+    <nav className="tabs" aria-label="Your record"><button className="chip" onClick={onStats}>Player stats</button><button className="chip" onClick={onMasterpoints}>Masterpoints{mp > 0 && <b> {mps(mp)}</b>}</button></nav>
     <h1>Duplicate Poker</h1><p className="tag-line">Same cards. Different decisions. Who plays them better?</p>
     <button className="link inline what" onClick={onAbout}>What are duplicate poker tournaments?</button>
     {acct?.name ? <div className="whoami"><span>Playing as <b>{acct.name}</b></span><button className="link inline" onClick={onAccount}>Account</button></div> : <>
@@ -50,9 +51,6 @@ export default function Lobby({ name, setName, acct, onAccount, history, saved, 
     {store?.live && !store.readOnly && <button className="b blue full" onClick={need(() => setMode("create"))}>Set up a live tournament</button>}
     <button className="b blue full" onClick={need(onPractice)}>Practice against your habits</button>
     <button className="b slate full" onClick={need(onCoach)}>Your coach</button>
-    <button className="b slate full" onClick={onStats}>Player stats</button>
-    <button className="b slate full" onClick={onMasterpoints}>Masterpoints{mpOf(acct?.name) > 0 && `: ${mps(mpOf(acct.name))}, ${rankOf(mpOf(acct.name))}`}</button>
-    <button className="b slate full" onClick={onDefs}>How it works, player types and charts</button>
     {store && !store.live && <p className="note">Live tournaments need the shared server, which isn't set up on this copy. Anything you open here is saved in this browser only.</p>}
     {store?.readOnly && <p className="note">You can watch live tournaments here. To play in one, ask the owner to invite you as an Editor.</p>}
     {others.length > 0 && <section className="games"><h3>Practice and player-created tournaments</h3>{others.map(event)}</section>}

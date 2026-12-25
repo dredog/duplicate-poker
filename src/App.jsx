@@ -8,7 +8,6 @@ import Live from "./ui/Live.jsx"
 import Play from "./ui/Play.jsx"
 import Game from "./ui/Game.jsx"
 import { CreateGame } from "./ui/Games.jsx"
-import Definitions from "./ui/Definitions.jsx"
 import About from "./ui/About.jsx"
 import Admin from "./ui/Admin.jsx"
 import Account from "./ui/Account.jsx"
@@ -91,8 +90,7 @@ export default function App() {
     if (!t.live) { box.del("dp.solo"); setSolo((s) => (s ? { ...s, over: true } : s)) }
   }, [])
 
-  if (view.v === "about") return <About onBack={lobby} onDefs={() => go({ v: "defs", from: view })} onMasterpoints={() => go({ v: "masterpoints", from: view })} />
-  if (view.v === "defs") return <Definitions onBack={back} />
+  if (view.v === "about") return <About onBack={lobby} onMasterpoints={() => go({ v: "masterpoints", from: view })} />
   if (view.v === "coach") return <Coach name={name} onBack={lobby} onStats={() => go({ v: "stats", from: view })} onPractice={() => go({ v: "practice", from: view })} />
   if (view.v === "practice") return <PracticeSetup name={name} onBack={back} onStart={startPractice} saved={drill && !drill.over} onResume={() => go({ v: "drill" })} />
   if (view.v === "drill" && drill) return <Solo key={drill.t.id} game={drill} onFinish={endPractice} onExit={lobby} />
@@ -107,6 +105,6 @@ export default function App() {
   if (opening) return <Page onBack={() => setOpening(false)}><p className="sub">Opening the game…</p></Page>
   return <Lobby games={games} myGames={myGames} onGame={openGame} onNewGame={() => go({ v: "newgame" })} onCode={openCode} notice={notice} name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
     acct={acct} onAccount={store?.auth && account}
-    onOpen={(t) => go({ v: "live", t })} onAbout={() => go({ v: "about" })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })} onMasterpoints={() => go({ v: "masterpoints" })} onPractice={() => go({ v: "practice" })} onCoach={() => go({ v: "coach" })} onAdmin={() => go({ v: "admin" })}
+    onOpen={(t) => go({ v: "live", t })} onAbout={() => go({ v: "about" })} onStats={() => go({ v: "stats" })} onMasterpoints={() => go({ v: "masterpoints" })} onPractice={() => go({ v: "practice" })} onCoach={() => go({ v: "coach" })} onAdmin={() => go({ v: "admin" })}
     onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), bots: BOTS, bb: BB, imps: IMPS, ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />
 }
