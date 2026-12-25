@@ -18,6 +18,7 @@ your stack is compared with the players who sat in your seat, with your cards, a
 - **Matchpoints (MP)** are what an orbit earns: 1 for each player in your seat you beat, ½ for each tie. Every orbit result is shown in MP.
 - **Overall score** is a percentage: your share of the possible MP in each orbit, averaged over all orbits, earlier stages included, so every orbit counts the same. Ties go to "vs field", your big blinds won against the average of the others in your seat.
 - **IMPs** are a second score, shown beside matchpoints with the place they would give. They never decide places, cuts or masterpoints. Each comparison in your seat becomes 0 to 16 International Match Points (2 bb is 1, 100 bb is 13, 150 bb is 16), the average is your orbit score, and orbits add up. The scale is in `src/engine/imps.js`.
+- **Looking back at hands:** tap a board on the orbit result, or under "Look back at every hand" on the final result, to see all the cards and what each table did with them. Only finished orbits can be opened, so nobody sees cards they could still have to play.
 - Bots fill every seat nobody takes.
 - **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores 40% and −1 IMP for each orbit missed. The numbers are `LATE` in `src/engine/tournament.js` and `MISSED_IMPS` in `src/engine/imps.js`.
 - **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit a weaker stand-in bot takes over until you come back.
@@ -99,6 +100,7 @@ is for friendly games, not for prizes.
 - `src/engine/imps.js` the IMP scale
 - `src/engine/games.js` stand-alone games: same bots for everyone, replay and scoring
 - `src/engine/movements.js` who sits where, made by `scripts/make-movements.mjs`
+- `src/engine/hands.js` a finished board street by street, for looking back
 - `src/engine/stats.js` what each player stat counts
 - `src/store/` saving: browser only, Firebase, or claude.ai
 - `src/ui/` screens
