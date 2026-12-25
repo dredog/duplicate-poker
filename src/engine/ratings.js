@@ -76,9 +76,12 @@ export function ratings(events, now, links = LINKED) {
       x = { ...x, user: links[x.user] || x.user }
       const p = by.get(x.user); return { ...x, r: p?.r ?? RATING.start, dev: p ? drift(p, e.at) : RATING.spread }
     })
+    // The length of an event is its average number of orbits per player, the same for every pair. If players who missed a cut
+    // counted as shorter meetings, beating them would count for less than losing to the others, and finalists would drift down.
+    const k = Math.sqrt(field.reduce((a, x) => a + x.n, 0) / field.length / RATING.standard)
     // Everyone is rated against what the others were rated before the event.
     for (const me of field.filter((x) => x.user)) {
-      const opps = field.filter((x) => x !== me).map((x) => ({ r: x.r, dev: x.dev, won: x.place > me.place ? 1 : x.place < me.place ? 0 : .5, k: Math.sqrt(Math.min(x.n, me.n) / RATING.standard) }))
+      const opps = field.filter((x) => x !== me).map((x) => ({ r: x.r, dev: x.dev, won: x.place > me.place ? 1 : x.place < me.place ? 0 : .5, k }))
       const next = rate(me, opps), old = by.get(me.user)
       by.set(me.user, { user: me.user, name: me.name, guest: isGuest(me.user), r: next.r, dev: next.dev, at: e.at, log: [...(old?.log || []), { id: e.id, name: e.name, at: e.at, place: me.place, of: e.of, met: opps.length, expected: next.expected, actual: next.actual, from: me.r, to: next.r }] })
     }

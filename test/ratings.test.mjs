@@ -67,6 +67,11 @@ test("an official event lists bots and people, once each and only if they played
   assert.deepEqual(people.map((r) => [r.user, r.place]).sort(), [["ann", place(1)], [guestKey("Guest", "Guest"), place(2)]]); assert.equal(e.rows.filter((r) => r.bot).length, 14)
   assert.equal(ratings([e])[0].log[0].met, 15); assert.equal(ratedEvent({ ...t, official: false }, slots, res), null); assert.equal(ratedEvent(t, slots, { ...res, done: false }), null)
 })
+test("finishing where expected moves nothing, also in an event with a cut", () => {
+  const e = event(1, { ann: 1 }), cut = (place) => ({ ...event(1, { ann: place }), rows: event(1, { ann: place }).rows.map((r) => ({ ...r, n: r.place > 12 ? 6 : 12 })) })
+  assert.ok(Math.abs((one([cut(9)]).r + one([cut(10)]).r) / 2 - RATING.start) < 1e-9); assert.ok(one([cut(1)]).r < one([e]).r)
+  for (const x of ratings(RATED).flatMap((p) => p.log)) assert.ok(Math.abs(x.actual - x.expected) < .3 ? Math.abs(x.to - x.from) < 6 : (x.to - x.from) * (x.actual - x.expected) > 0, JSON.stringify(x))
+})
 test("a guest's rating belongs to the name and the browser, and moves to an account only by a link", () => {
   const key = guestKey("p1", "Ann"); assert.ok(isGuest(key) && !isGuest("ann")); assert.equal(key, guestKey("p1", " ann "))
   assert.equal(new Set([key, guestKey("p2", "Ann"), guestKey("p1", "Bob"), "ann"]).size, 4)
