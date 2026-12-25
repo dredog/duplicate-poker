@@ -1,8 +1,9 @@
-// Official tournaments that have ended but aren't in src/awards.data.js yet, worked out from their saved actions.
+// Official tournaments that have ended but aren't in src/awards.data.js yet, with what they would add to the ratings, worked out from their saved actions.
 import { official } from "../schedule.js"
 import { AWARDS } from "../awards.data.js"
 import { compute } from "../engine/tournament.js"
 import { eventAwards } from "../engine/masterpoints.js"
+import { ratedEvent } from "../engine/ratings.js"
 import { once } from "./index.js"
 
 const known = {}
@@ -15,7 +16,7 @@ export async function waitingAwards(store) {
       const t = { ...s, official: true }, { slots, logs } = await once(store, t.id)
       if (!Object.keys(slots).length) continue
       const res = compute(t, slots, logs); if (!res.done) continue
-      known[s.id] = { id: t.id, name: t.name, at: t.startAt, of: res.standings.length, ...eventAwards(t, slots, res) }
+      known[s.id] = { id: t.id, name: t.name, at: t.startAt, of: res.standings.length, ...eventAwards(t, slots, res), rated: ratedEvent(t, slots, res) }
     }
     out.push(known[s.id])
   }

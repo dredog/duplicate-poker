@@ -18,7 +18,7 @@ function look(t, data) {
   if (kept) return { ...base, state: "Finished", at: kept.at, rows: kept.rows, done: true }
   if (!people.length) return { ...base, state: "Nobody joined" }
   const r = compute(t, data.slots, data.logs)
-  const rows = wholeField(r).map((x) => ({ ...x, orbits: r.players[x.id].pct, impOrbits: r.players[x.id].impOrbits }))
+  const rows = wholeField(r).map((x) => ({ ...x, orbits: r.players[x.id].pct, impOrbits: r.players[x.id].impOrbits, ptOrbits: r.players[x.id].ptOrbits }))
   if (r.done) return { ...base, state: "Finished", rows, done: true }
   const wait = [...new Set(r.current.tables.map((x) => x.run.waiting?.name).filter(Boolean))]
   return { ...base, state: moves ? `Orbit ${r.g + 1} of ${orbitsIn(FORMATS[t.format])}` : "No moves yet", rows: r.g ? rows : null, stage: r.stage, wait }
@@ -62,8 +62,8 @@ function Event({ t, x }) {
     <span className="go">{x ? x.state : "…"}<small>{win ? `won by ${win.name}` : `${people.length} ${people.length === 1 ? "player" : "players"}`}</small></span></summary>
     {people.length > 0 && <p><b>Players:</b> {people.map((p) => p.name + (p.from ? ` (joined in orbit ${p.from + 1})` : "")).join(", ")}</p>}
     {x?.wait?.length > 0 && <p>Waiting for {x.wait.join(" and ")} to act.</p>}
-    {human.length > 0 && <><h3>{onImps(human[0]) ? "IMPs" : "Matchpoints (MP)"} in each orbit</h3>{!onImps(human[0]) && <p>The most possible is {F.stages.length > 1 ? F.stages.map((s, i) => `${s.tables - 1} in stage ${i + 1}`).join(", ") : F.stages[0].tables - 1}.</p>}<div className="scroll"><table className="boards"><thead><tr><th>Player</th>{Array.from({ length: orbitsIn(F) }, (_, i) => <th key={i}>{i + 1}</th>)}</tr></thead>
-      <tbody>{human.map((r) => <tr key={r.id}><td>{r.name}</td>{Array.from({ length: orbitsIn(F) }, (_, i) => onImps(r) ? <td key={i} className={tone(r.impOrbits[i])}>{r.impOrbits[i] == null ? "–" : signed(r.impOrbits[i], 1)}</td> : <td key={i} className={r.orbits[i] > .5 ? "up" : r.orbits[i] < .5 ? "dn" : ""}>{r.orbits[i] == null ? "–" : mpNum({ pct: r.orbits[i], of: maxMps(F)[i] })}</td>)}</tr>)}</tbody></table></div></>}
+    {human.length > 0 && <><h3>{human[0].ptOrbits ? "Points" : onImps(human[0]) ? "IMPs" : "Matchpoints (MP)"} in each orbit</h3>{!onImps(human[0]) && <p>The most possible is {F.stages.length > 1 ? F.stages.map((s, i) => `${s.tables - 1} in stage ${i + 1}`).join(", ") : F.stages[0].tables - 1}.</p>}<div className="scroll"><table className="boards"><thead><tr><th>Player</th>{Array.from({ length: orbitsIn(F) }, (_, i) => <th key={i}>{i + 1}</th>)}</tr></thead>
+      <tbody>{human.map((r) => <tr key={r.id}><td>{r.name}</td>{Array.from({ length: orbitsIn(F) }, (_, i) => onImps(r) ? <td key={i} className={r.ptOrbits ? "" : tone(r.impOrbits[i])}>{r.impOrbits[i] == null ? "–" : signed((r.ptOrbits || r.impOrbits)[i], 1)}</td> : <td key={i} className={r.orbits[i] > .5 ? "up" : r.orbits[i] < .5 ? "dn" : ""}>{r.orbits[i] == null ? "–" : mpNum({ pct: r.orbits[i], of: maxMps(F)[i] })}</td>)}</tr>)}</tbody></table></div></>}
     {x?.rows ? <Standings rows={x.rows} reveal={x.done} cuts={cutLines(F, x.stage, x.done)} caption={x.done ? "Final standings" : "Standings so far"} /> : x && !people.length ? <p>{t.startAt > Date.now() ? "No players signed up yet." : "No players signed up."}</p> : null}
   </details>
 }

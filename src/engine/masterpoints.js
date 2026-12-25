@@ -20,7 +20,7 @@ export function scale(size, people, level = "club") {
   let x = people * MP.perPlayer * (LEVELS[level] || 1)
   return Array.from({ length: Math.floor(size * MP.depth) }, (_, i) => cents(i ? (x *= i < MP.steep ? MP.step : MP.later) : x))
 }
-const playedEnough = (res, id) => {
+export const playedEnough = (res, id) => {
   const mine = res.orbits.filter((o) => o.score[id]), own = mine.filter((o) => !o.score[id].missed && !o.startAuto[id])
   return own.length >= mine.length * MP.own
 }

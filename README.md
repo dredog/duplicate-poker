@@ -15,13 +15,14 @@ your stack is compared with the players who sat in your seat, with your cards, a
 - Changing the format of a listed tournament? Give its line in `src/schedule.js` a new `rev`, so moves from pages opened earlier are kept apart.
 - Every table in a stage has the same number of players. The size changes only between stages.
 - Stacks reset every orbit and carry from board to board inside it. Blinds are 1 and 2, plus a 2 big blind ante, and a full stack is 200. Events saved without a `bb` field were played with 5, 10 and 1,000 and keep those chips.
-- **IMPs** decide places, cuts and masterpoints. Each comparison in your seat becomes 0 to 24 International Match Points (over 1 bb is 1, 100 bb is 16, 200 bb or more is 24), the average is your orbit score, and orbits add up, earlier stages included. The scale is in `src/engine/imps.js`.
-- **Matchpoints (MP)** are a second score: 1 for each player in your seat you beat, ½ for each tie. Overall they are a percentage, your share of the possible MP in each orbit averaged over all orbits. They split ties in IMPs, and after them "vs field", your big blinds won against the average of the others in your seat.
-- Events saved without an `imps` field were decided by matchpoints on an earlier 16-step IMP scale, and still are.
+- **Points** decide places, cuts and masterpoints: an orbit's IMPs plus its matchpoints. Orbits add up, earlier stages included.
+- **IMPs:** each comparison in your seat becomes 0 to 24 International Match Points (over 1 bb is 1, 100 bb is 16, 200 bb or more is 24), and the average counts. The scale is in `src/engine/imps.js`.
+- **Matchpoints (MP):** 1 for each player in your seat you beat, ½ for each tie, added to the IMPs. An orbit can add 2 at most, so with more than 3 tables each is worth 2 divided by the number of players you're compared with. Overall they are also shown as a percentage, your share of the possible MP in each orbit averaged over all orbits. It splits ties in points, and after it "vs field", your big blinds won against the average of the others in your seat.
+- Events keep the scoring they were saved with. Without `win`, IMPs alone decide them. Without `imps`, matchpoints do, on an earlier 16-step IMP scale.
 - **Looking back at hands:** tap a board on the orbit result, or under "Look back at every hand" on the final result, to see all the cards and what each table did with them. Only finished orbits can be opened, so nobody sees cards they could still have to play.
 - Bots fill every seat nobody takes.
 - **Seat draw:** people get the starting seats that put them in the same seat at different tables most often, so they are compared with each other and not only with bots. The rotation itself doesn't change. Late entrants get the best seat left, and people are placed again after each cut. This applies to tournaments with `bots: 3` or later; earlier ones keep their random draw. See `src/engine/draw.js`.
-- **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores −1 IMP and 40% of the possible MP for each orbit missed. The numbers are `LATE` in `src/engine/tournament.js` and `MISSED_IMPS` in `src/engine/imps.js`.
+- **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores −1 IMP and 40% of the possible MP for each orbit missed, which is −0.2 points with 3 tables. The numbers are `LATE` in `src/engine/tournament.js` and `MISSED_IMPS` in `src/engine/imps.js`.
 - **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit a weaker stand-in bot takes over, and the table is told. Press "I'm back next orbit" to play again from the next orbit.
 - **Switching apps:** a phone cuts the connection when the page is in the background. On return the page reconnects at once (`src/store/wake.js`), and if the table played on without you it goes straight to the current hand.
 
@@ -58,7 +59,7 @@ Each tournament's counts are saved as played, not worked out again later, becaus
 
 - **Tendencies** are compared with the Balanced bot in this same game, not with cash-game averages, because the ante changes what is normal. VPIP, PFR and 3-bet are compared at the table sizes the player played. They show once a player has 500 hands, the same number as the player type tag (`TAG_HANDS` in `src/engine/stats.js`). A tendency also needs at least 10 chances and a gap that is unlikely to be luck.
 - **Same cards** shows from the first scored orbit. It compares each board with the players who held the same cards in the same seat elsewhere, grouped by who folded and when.
-- **Practice against your habits** seats you with five bots that adjust to those tendencies and learn more after every orbit. They stay out of tournaments, where they would make tables unequal. Before 500 hands practice still works, but it doesn't list the player's habits. Practice isn't added to stats or ratings.
+- **Practice against your habits** seats you with five bots that adjust to those tendencies and learn more after every orbit. They stay out of tournaments, where they would make tables unequal. Before 500 hands practice still works, but it doesn't list the player's habits. Practice isn't added to stats or averages.
 - After changing the bots or charts, run `npm run baseline` to measure the Balanced bot again.
 
 ## Masterpoints
@@ -68,9 +69,21 @@ Official tournaments (`src/schedule.js`) award masterpoints to players with an a
 - First place earns 1 for every person who plays. Each place down to 4th earns 70% of the place above it, and each one after that 85%. The top 40% of the field, bots included, are paid. `level: "special"` doubles an event.
 - Bots add nothing to the value; they keep their places and earn nothing. People without an account add to the value but can't earn any.
 - An account must play at least half of its orbits itself, and counts once however many seats it took.
-- **After each official tournament** run `npm run award -- <tournament id>` and commit `src/awards.data.js`. It works the result out again, compares it with the saved one and checks who owns each username.
+- **After each official tournament** run `npm run award -- <tournament id>` and commit `src/awards.data.js` and `src/ratings.data.js`. It works the result out again, compares it with the saved one and checks who owns each username.
 - Totals come from that file only. Pages can write to the database, so nothing there is added to a total. Until a tournament is recorded, its awards show as waiting to be confirmed.
 - Player-created tournaments and stand-alone games award nothing, because anyone could set them up and fill them.
+
+## Ratings
+
+Ratings are Elo-style: a player's number goes up when they finish ahead of more of the field than their rating predicts, and down when they finish ahead of fewer. The method is in `src/engine/ratings.js`.
+
+- 1500 is a new player and the Balanced bot. 100 points more means finishing ahead 64% of the time in a standard tournament.
+- Only places count, so changing the scoring doesn't move the scale. Longer events count for more.
+- Each rating has a range that holds the true rating about 19 times out of 20. It narrows with play and widens slowly while a player is away. It is marked provisional while the range is over 90 points either way.
+- It is Glicko's method, except that one tournament counts as at most 3 separate games and not 17, because one good night beats most of the field. In simulations plain Glicko's range held the true rating only 52% to 60% of the time, and this one 92% to 95%.
+- **Only official tournaments count**, for players with an account who played at least half of their orbits. `npm run award -- <tournament id>` records the places in `src/ratings.data.js` along with the masterpoints, so commit both files.
+- Everything is worked out again from that file, so the numbers in `RATING` can be changed at any time and past events follow.
+- **After changing the bots**, run `npm run rate-bots -- <new version> <old version>`. It seats both versions together, so the new bots' ratings are on the same scale and people's ratings keep their meaning. Until then a new version uses the ratings of the one before it.
 
 ## Running it
 
@@ -115,10 +128,12 @@ is for friendly games, not for prizes.
 - `src/engine/bots.js` bot decisions: opening charts before the flop, estimated ranges and pot odds after it
 - `src/engine/profiles.js` player types and how often each is drawn
 - `src/engine/charts.data.js` the Luckless Poker charts, and `src/engine/charts.tournament.js` the changes made to them from published tournament charts
+- **Changing what beating a player adds:** change `WIN_BONUS` in `src/engine/imps.js` for new events, and add a line to `DAILY` in `src/schedule.js` from a day that hasn't been played. Events already set up keep theirs.
 - **Changing the scoring:** each event stores the scoring it was set up with (`imps`, from `IMPS` in `imps.js`): the IMP scale and which score decides places. Give a change a new number and keep the old ones, or finished events get different results.
 - **Changing the bots:** each tournament stores the bot version it was set up with (`bots`). Give any change to types, charts or bot decisions a new version in `profiles.js` and keep the old behaviour for the old number, or unfinished tournaments change while people are playing them. New tournaments must be created with `bots: BOTS`.
 - `src/engine/tournament.js` formats, scoring, cuts, late entry
 - `src/engine/imps.js` the IMP scale
+- `src/engine/ratings.js` player ratings, with the bots' own in `bot-ratings.data.js`
 - `src/engine/games.js` stand-alone games: same bots for everyone, replay and scoring
 - `src/engine/draw.js` which starting seats people get
 - `src/engine/movements.js` who sits where, made by `scripts/make-movements.mjs`

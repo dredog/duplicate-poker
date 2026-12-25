@@ -1,0 +1,4 @@
+// Who finished where in each official tournament, for the ratings. Written by `npm run award -- <tournament id>`.
+export const RATED = [
+  {"id":"dec24-10pm","name":"Christmas Eve Duplicate NL HoldEm Tournament","at":1798167600000,"bots":2,"of":18,"rows":[{"bot":"maniac","place":1,"n":12},{"user":"dredog03","name":"dredog03","place":2,"n":12},{"bot":"nit","place":3,"n":12},{"bot":"nit","place":4,"n":12},{"bot":"tag","place":5,"n":12},{"bot":"balanced","place":6,"n":12},{"bot":"balanced","place":7,"n":12},{"bot":"tag","place":8,"n":12},{"bot":"balanced","place":9,"n":12},{"bot":"maniac","place":10,"n":12},{"bot":"balanced","place":11,"n":12},{"bot":"balanced","place":12,"n":12},{"bot":"maniac","place":14,"n":12},{"bot":"station","place":15,"n":12},{"bot":"limper","place":16,"n":12},{"bot":"station","place":17,"n":12},{"bot":"station","place":18,"n":12}]},
+]
