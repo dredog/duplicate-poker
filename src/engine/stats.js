@@ -123,6 +123,22 @@ export function statRecord(t, res, id, now) {
 // Is record `a` further along than `b`? A finished tournament is never replaced.
 export const isNewer = (a, b) => !b || (!b.place && a.hands >= b.hands && a.orbits >= b.orbits && (a.hands > b.hands || a.orbits > b.orbits || a.place > 0))
 
+// `at` is when a record was last saved. `last` is when its newest hands were played, which can be long before: a game's
+// score still changes while others play it. A record saved again with no new hands keeps the date it had.
+export const playedAt = (r) => r.last || r.at
+export const keepDate = (rec, old) => ({ ...rec, last: old && old.hands >= rec.hands ? Math.min(playedAt(old), playedAt(rec)) : playedAt(rec) })
+// The time ranges stats can be shown for, in months. 0 is all time. Events show a player's last month.
+export const RANGES = [1, 2, 3, 6, 12, 0], EVENT_MONTHS = 1
+// The same day and time `months` earlier, or the last day of that month where it is shorter.
+export function monthsBefore(now, months) {
+  const d = new Date(now), day = d.getDate()
+  d.setDate(1); d.setMonth(d.getMonth() - months)
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
+  return d.getTime()
+}
+// The records with hands played in the last `months`. A tournament counts whole, by its newest hands.
+export const within = (rows, months, now) => (months ? rows.filter((r) => playedAt(r) >= monthsBefore(now, months)) : rows)
+
 // What the Balanced bot plays at each table size, with the ante: the yardstick for "loose" and "tight".
 // `npm run types` prints these. Run it again after changing the bots.
 export const TYPICAL = {

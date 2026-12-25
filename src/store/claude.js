@@ -50,7 +50,7 @@ export async function claudeStore() {
       return how !== "clash"
     },
     stats: {
-      put: (rec, newer) => queue(() => locked("stats/" + rec.id, (o) => (newer(rec, o.id ? o : null) ? rec : null))),
+      put: (rec, newer, merge) => queue(() => locked("stats/" + rec.id, (o) => { const old = o.id ? o : null; return newer(rec, old) ? merge(rec, old) : null })),
       of: async (user) => (await allStats()).filter((r) => r.user === user),
       recent: async () => (await allStats()).sort((a, b) => b.at - a.at).slice(0, 40),
     },
