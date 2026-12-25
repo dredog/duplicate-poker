@@ -6,6 +6,9 @@ import { CHARTS2 } from "./charts.tournament.js"
 import { rngFrom, evaluate } from "./cards.js"
 import { legal, potOf, seatName, posOf } from "./orbit.js"
 import { typeOf } from "./profiles.js"
+import { plan, adapt } from "./balanced.js"
+
+export const PLAIN = typeOf("reader").p
 
 const val = (ch) => (ch.charCodeAt(0) - 65) / 20
 const parsed = { 1: {}, 2: {} }
@@ -56,7 +59,7 @@ export function decide(st) {
   const line = st.hist.map((h) => h.s + h.a + (h.to || "")).join(",")
   const r = rngFrom(`bot|${st.spec.key}|${st.hand}|${s}|${seat.type}|${line}`)
   const L = legal(st)
-  let a = st.street === 0 ? preflop(st, s, P, L, r) : postflop(st, s, P, L, r)
+  let a = st.street === 0 ? preflop(st, s, P.weigh && st.spec.bots >= 6 ? adapt(P, st, s) : P, L, r) : postflop(st, s, P, L, r)
   if (P.slip && r() < P.slip) a = slip(a, st, L)
   if (a[0] !== "r") return a
   // Don't leave a sliver behind.
@@ -111,7 +114,7 @@ function preflop(st, s, P, L, r) {
     // Facing an all-in or close to it: compare equity against a plausible range with the price.
     const from = v === 2 && raises.length === 1 && last.allin && size <= 16 && !limpers && chart(v, 10, "open", seatName(posOf(st, last.s), st.n))
     const wide = from ? from.rf : raises.length === 1 ? (size > 60 ? .06 : size > 30 ? .1 : size > 14 ? .17 : .3) : raises.length === 2 ? (size > 60 ? .045 : size > 25 ? .07 : .13) : .035
-    const e = equity(st, s, r, 110, () => [0, wide])
+    const e = equity(st, s, r, 110, () => [0, Math.min(1, wide * P.wide)])
     return e > need + .015 - P.loose * .7 ? "c" : "f"
   }
   if (raises.length === 1) {
@@ -143,7 +146,7 @@ function preflop(st, s, P, L, r) {
 // ── After the flop ──
 // How a hand ranks against random holdings on this board, 0..1. Cached per board.
 let hsKey = "", hsTable = null
-function handStrength(hole, board) {
+export function handStrength(hole, board) {
   const key = board.join()
   if (key !== hsKey) {
     const r = rngFrom("hs|" + key), used = new Set(board), t = []
@@ -274,6 +277,7 @@ function weigh(st, s, P, L, r) {
 }
 
 function postflop(st, s, P, L, r) {
+  if (P.weigh && st.spec.bots >= 6) return plan(st, s, L, r)
   if (P.weigh && st.spec.bots >= 5) return weigh(st, s, P, L, r)
   const opp = st.folded.reduce((a, f, j) => a + (!f && j !== s ? 1 : 0), 0), pot = potOf(st), bb = st.spec.bb
   const eq = equity(st, s, r, 90), he = Math.pow(eq, 1 / opp)          // heads-up equivalent

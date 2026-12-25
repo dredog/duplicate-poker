@@ -2,14 +2,14 @@ import { shuffle } from "./cards.js"
 // Which bots, types, charts and seat draw a tournament is played with. It is stored with each tournament as `bots`, because
 // games are worked out again from the saved actions: a change that alters what any bot does or who sits where needs a new number
 // here, with the old behaviour kept for the old number. Tournaments without the field use version 1.
-export const BOTS = 5
+export const BOTS = 6
 // From this version people are placed so that they often hold the same seat at different tables (see draw.js). Before it, seats were random.
 export const PLANNED = 3
 // Player types, using the names from Luckless Poker.
 // Numbers multiply or shift the plain way of playing, which is all ones and zeros. Before version 5 that was the Balanced bot.
 // From version 5 Balanced also weighs what each choice after the flop is worth (`weigh`, see bots.js). `ahead` is how much it
 // counts on later streets, `risk` what it holds back for being raised, and `hold` how much less it gives up to bets before the river.
-const base = { open: 1, limp: 0, call: 1, three: 1, bet: 1, bluff: 1, raise: 1, loose: 0, thin: 0, riverBluff: 1, trap: 0, fit: 0, shove: 1, slip: 0, weigh: 0, ahead: 0, risk: 0, hold: 0 }
+const base = { open: 1, limp: 0, call: 1, three: 1, bet: 1, bluff: 1, raise: 1, loose: 0, thin: 0, riverBluff: 1, trap: 0, fit: 0, shove: 1, slip: 0, weigh: 0, ahead: 0, risk: 0, hold: 0, wide: 1, lead: 0 }
 const T = (name, how, beat, p) => ({ name, how, beat, p: { ...base, ...p } })
 export const TYPES = {
   balanced: T("Balanced", "The toughest opponent. Follows the charts before the flop, then weighs what each bet, call and fold is worth.", "No built-in leak. Play sound poker and win your chips from the others.", { weigh: 1, ahead: .5, risk: .1, hold: .2 }),
