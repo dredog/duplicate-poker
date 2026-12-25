@@ -95,6 +95,8 @@ Until both are done, sign-up says it isn't available or can't save a username, a
 
 ### Live tournaments on Vercel
 
+Vercel publishes `main` only. `vercel.json` turns off preview builds for `claude/` branches, because the free plan stops publishing after 100 builds in 24 hours and previews count.
+
 Set the six `VITE_FIREBASE_…` variables in Vercel, then paste `firestore.rules` into Firebase console, Firestore Database, Rules.
 Test-mode rules from the first setup stop working after 30 days, so an older database will refuse everything until you do this.
 
