@@ -98,6 +98,11 @@ export function firebaseStore(env) {
     stats: {
       put: (rec, newer, merge) => change(doc(db, "stats", rec.id), (o) => { const old = o.id ? o : null; return newer(rec, old) ? merge(rec, old) : null }),
       of: async (user) => (await getDocs(query(collection(db, "stats"), where("user", "==", user)))).docs.map((d) => d.data()),
+      // How many tournaments they have finished, for two reads however many there are.
+      finished: async (user) => {
+        const q = query(collection(db, "stats"), where("user", "==", user)), n = async (x) => (await getCountFromServer(x)).data().count
+        const [all, open] = await Promise.all([n(q), n(query(q, where("place", "==", 0)))]); return all - open
+      },
       recent: async () => (await getDocs(query(collection(db, "stats"), orderBy("at", "desc"), limit(40)))).docs.map((d) => d.data()),
     },
   }

@@ -2,7 +2,7 @@
 // is lost while the server can't be reached. Unsent records are tried again on the next save or visit.
 import { box } from "./local.js"
 import { sharedStore } from "./index.js"
-import { isNewer, addStats, emptyStats, playerType, playedAt, keepDate, within, EVENT_MONTHS } from "../engine/stats.js"
+import { isNewer, addStats, emptyStats, playerType, playedAt, keepDate, within, pastEvents, EVENT_MONTHS } from "../engine/stats.js"
 import { FORMATS } from "../engine/tournament.js"
 import { SCHEDULED } from "../schedule.js"
 
@@ -45,6 +45,21 @@ export async function loadStats(user) {
   if (shared) try { for (const r of await store.stats.of(user)) got[r.id] = r } catch { shared = false }
   for (const r of Object.values(mine())) if (r.user === user && isNewer(r, got[r.id])) got[r.id] = keepDate(r, got[r.id])
   return { shared, rows: Object.values(got).map(withSize).sort((a, b) => playedAt(b) - playedAt(a)) }
+}
+// A player's finished tournaments. An account's come from the server, so they are the same on every device. The last answer
+// is kept here and read again only when the number of finished tournaments has changed. A name without an account only gets
+// what was played in this browser, because anyone can type any name.
+const PAST = "dp.past"
+const join = (user, rows) => { const own = pastEvents(Object.values(mine()).filter((r) => r.user === user)), have = new Set(own.map((r) => r.id)); return [...own, ...rows.filter((r) => !have.has(r.id))].sort((a, b) => b.date - a.date) }
+const kept = (user) => { const p = box.get(PAST); return p?.user === user ? p.rows : null }
+export const pastHere = (user, account) => (user ? join(user, (account && kept(user)) || []) : [])
+export async function loadPast(user) {
+  const store = await sharedStore()
+  if (store.live) try {
+    const have = kept(user)
+    if (!have || have.length !== await store.stats.finished(user)) box.set(PAST, { user, rows: pastEvents(await store.stats.of(user)) })
+  } catch { /* show what was kept */ }
+  return pastHere(user, true)
 }
 // Names of people who played lately, for the look-up list.
 export async function recentPlayers() {
