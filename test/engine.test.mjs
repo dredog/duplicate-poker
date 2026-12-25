@@ -110,6 +110,8 @@ test("tournaments from before bot versions keep their results", () => {
   assert.equal(sum(compute(T("three", "gold-three"), {}, {})), "547f5aef660f4292")
   // Version 2, from before Loose Aggressive and the larger share of Balanced bots.
   assert.equal(sum(compute({ id: "x", seed: "gold-two", format: "standard", stack: 200, bb: 2, bots: 2 }, {}, {})), "3110aef325e30d90")
+  // Version 4, from before Balanced weighed its choices and Nearly Balanced was added.
+  assert.equal(sum(compute({ id: "x", seed: "gold-four", format: "standard", stack: 200, bb: 2, bots: 4, imps: 2 }, {}, {})), "9a5964ec4aca9caa")
   // One person who times out and is then played by the old stand-in, Balanced.
   const t = T("standard", "gold-standard"), id = openSeats(t, {})[0], slots = { [id]: { name: "Ann", pid: "a", from: 0 } }, logs = {}, cache = {}
   let r; while (!(r = compute(t, slots, logs, cache)).done) { const w = r.current.tables.find((x) => !x.run.done); (logs[w.key] = logs[w.key] || {})[w.run.waiting.key] = w.run.outs[id] ? "A" : "t" }
@@ -119,7 +121,7 @@ test("new tournaments never draw Fit or Fold or the stand-in, and draw Balanced 
   assert.ok(!("fit" in TYPES) && !(STANDIN in TYPES)); assert.equal(typeName("fit"), "Fit or Fold")
   const n = {}; for (let i = 0; i < 300; i++) drawTypes(18, rngFrom("d" + i), BOTS).forEach((k) => { n[k] = (n[k] || 0) + 1 })
   assert.deepEqual(Object.keys(n).sort(), Object.keys(TYPES).sort())
-  const order = Object.keys(n).sort((a, b) => n[b] - n[a]); assert.equal(order[0], "balanced"); assert.ok(Math.abs(n.balanced / (300 * 18) - .5) < .02); assert.deepEqual(order.slice(1, 4).sort(), ["maniac", "nit", "station"])
+  const order = Object.keys(n).sort((a, b) => n[b] - n[a]); assert.equal(order[0], "balanced"); assert.ok(Math.abs(n.balanced / (300 * 18) - .4) < .02); assert.deepEqual(order.slice(1, 5).sort(), ["maniac", "nearly", "nit", "station"])
 })
 test("someone away is played by the stand-in in new tournaments", () => {
   const seats = spec("away").seats.map((s) => ({ ...s, human: s.id === 3 })), run = (o) => runTable({ ...spec("away"), seats, ...o }, {}, { 3: true }).st.results

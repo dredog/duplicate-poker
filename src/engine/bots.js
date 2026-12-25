@@ -183,6 +183,13 @@ function rangeOf(st, j) {
 }
 
 export function equity(st, s, r, N, rangeFn) {
+  const { samples } = sample(st, s, r, N, rangeFn)
+  let win = 0, tot = 0
+  for (const x of samples) { tot += x.w; win += x.w * x.win }
+  return tot ? win / tot : .5
+}
+// Possible hands for the rivals, weighted by how well each fits their betting, and how often our hand wins against them.
+function sample(st, s, r, N, rangeFn) {
   const hole = st.hole[s], board = st.board, opp = []
   st.folded.forEach((f, j) => { if (!f && j !== s) opp.push(j) })
   // Preflop, only the players who already put in a raise or a call hold a range worth counting.
@@ -191,7 +198,6 @@ export function equity(st, s, r, N, rangeFn) {
   const lines = rivals.map((j) => st.hist.filter((h) => h.s === j && h.st > 0 && (h.a !== "x")).map((h) => ({ n: h.st + 2, a: h.a, f: h.frac || 0 })))
   const boards = [null, null, null, board.slice(0, 3), board.slice(0, 4), board]
   const used = new Uint8Array(52); hole.forEach((c) => { used[c] = 1 }); board.forEach((c) => { used[c] = 1 })
-  let win = 0, tot = 0
   // Group hand-strength lookups by street so the cached table is not rebuilt for each sample.
   const samples = []
   for (let t = 0; t < N; t++) {
@@ -219,15 +225,56 @@ export function equity(st, s, r, N, rangeFn) {
       }
     }
   })
-  for (const { hs, run, w } of samples) {
-    const mine = evaluate(hole, run); let ties = 1, lost = false
-    for (const h of hs) { const v = evaluate(h, run); if (v > mine) { lost = true; break } if (v === mine) ties++ }
-    tot += w; if (!lost) win += w / ties
+  for (const x of samples) {
+    const mine = evaluate(hole, x.run); let ties = 1, lost = false
+    for (const h of x.hs) { const v = evaluate(h, x.run); if (v > mine) { lost = true; break } if (v === mine) ties++ }
+    x.win = lost ? 0 : 1 / ties
   }
-  return tot ? win / tot : .5
+  return { samples, rivals }
+}
+
+// The Balanced bot from version 5. It estimates what each choice is worth in chips and takes the best one.
+// How often a rival continues with a hand of strength q (0..1, d = drawing outs) against a bet of f times the pot, or a raise.
+const staysBet = (q, d, f) => Math.max(q > .85 ? 1 : q > .65 ? 1 - .25 * f : q > .45 ? .8 - .5 * f : .3 - .2 * f, d >= 8 ? .9 - .2 * f : d >= 4 ? .5 - .25 * f : 0, .03)
+const staysRaise = (q, d) => Math.max(q > .92 ? 1 : q > .8 ? .8 : q > .6 ? .45 : .06, d >= 8 ? .55 : 0)
+function weigh(st, s, P, L, r) {
+  const { samples, rivals } = sample(st, s, r, 140), pot = potOf(st), board = st.board, river = st.street === 3, bb = st.spec.bb
+  const reach = Math.min(st.chips[s], Math.max(0, ...rivals.map((j) => st.chips[j] + st.bet[j] - st.bet[s]))), outs = drawOuts(st.hole[s], board)
+  let lastToAct = true
+  for (let i = 1; i < st.n; i++) { const j = (s + i) % st.n; if (j === (st.btn + 1) % st.n) break; if (!st.folded[j] && st.chips[j] > 0) lastToAct = false }
+  let tot = 0, win = 0
+  for (const x of samples) {
+    tot += x.w; win += x.w * x.win
+    x.q = x.hs.map((h) => handStrength(h, board)); x.d = x.hs.map((h, k) => (river || x.q[k] > .85 ? 0 : drawOuts(h, board)))
+  }
+  if (!tot) return "c"
+  const eq = win / tot
+  // Chips expected from putting in `pay` now, `over` of it on top of what rivals have already bet.
+  const push = (pay, over, stays) => {
+    let none = 0, w = 0, e = 0
+    for (const x of samples) { let f = 1; x.hs.forEach((_, k) => { f *= 1 - (st.chips[rivals[k]] > 0 ? stays(x.q[k], x.d[k]) : 1) }); none += x.w * f; w += x.w * (1 - f); e += x.w * (1 - f) * x.win }
+    const ec = w ? e / w : 0
+    // Before the river a strong hand earns more on later streets and a weak one costs more.
+    const later = river ? 0 : Math.min(st.chips[s] - pay, pot) * P.ahead * (ec - .5)
+    return (none * pot + w * (ec * (pot + pay + over) - pay + later)) / tot - P.risk * pay
+  }
+  const realise = river ? 1 : (lastToAct ? .98 : .9) + (outs >= 8 ? .06 : 0)
+  // `hold` credits a call before the river with the chips that later streets can still bring. Without it, small bets win too often.
+  const options = [], noise = () => (r() - .5) * .06 * pot
+  if (L.toCall) {
+    options.push(["f", 0], ["c", eq * (realise + (river ? 0 : P.hold)) * (pot + L.toCall) - L.toCall])
+    if (L.canRaise) { const pay = Math.min(reach, Math.round(L.toCall + Math.max(st.lastRaise, (pot + L.toCall) * .75))); if (pay > L.toCall) options.push(["r" + (st.bet[s] + pay), push(pay, pay - L.toCall, staysRaise)]) }
+  } else {
+    options.push(["c", eq * realise * pot])
+    if (L.canRaise) for (const f of [.33, .66, 1]) { const pay = Math.min(reach, Math.max(bb, Math.round(pot * f))); if (pay > 0) options.push(["r" + (st.bet[s] + pay), push(pay, pay, (q, d) => staysBet(q, d, pay / pot))]) }
+  }
+  let best = options[0], top = -Infinity
+  for (const o of options) { const v = o[1] + (o[0] === "f" ? 0 : noise()); if (v > top) { top = v; best = o } }
+  return best[0]
 }
 
 function postflop(st, s, P, L, r) {
+  if (P.weigh && st.spec.bots >= 5) return weigh(st, s, P, L, r)
   const opp = st.folded.reduce((a, f, j) => a + (!f && j !== s ? 1 : 0), 0), pot = potOf(st), bb = st.spec.bb
   const eq = equity(st, s, r, 90), he = Math.pow(eq, 1 / opp)          // heads-up equivalent
   const hs = handStrength(st.hole[s], st.board), outs = drawOuts(st.hole[s], st.board)
