@@ -33,7 +33,7 @@ test("five people in a standard tournament are all compared, 13 times in all, an
 // Seats in saved tournaments are worked out from these. If this fails, keep the old order for the old version instead of updating the value.
 test("the line-ups in use never change", () => {
   assert.equal(hash(["3x6x6", "2x5x6", "3x6x8", "2x5x8", "4x7x5", "3x6x5"].map((k) => lineup(MOVES[k]))), "40fba498f4ca4bf9")
-  const later = { "3x6x12": "b674a204ff353907", "3x6x2": "750fcee20d15aa46", "2x5x2": "f4c8976ccf4b3310" }
+  const later = { "3x6x12": "b674a204ff353907", "3x6x4": "ae2b4c562f48bfcf", "2x5x4": "88b606750d6e070b" }
   for (const k in later) assert.equal(hash(lineup(MOVES[k])), later[k], k)
 })
 test("people get the best seats at the start, late, and again after the cut", () => {
