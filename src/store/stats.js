@@ -2,7 +2,7 @@
 // is lost while the server can't be reached. Unsent records are tried again on the next save or visit.
 import { box } from "./local.js"
 import { sharedStore } from "./index.js"
-import { isNewer, addStats, emptyStats, playerType } from "../engine/stats.js"
+import { isNewer, addStats, emptyStats, playerType, playedAt, keepDate, within, EVENT_MONTHS } from "../engine/stats.js"
 import { FORMATS } from "../engine/tournament.js"
 import { SCHEDULED } from "../schedule.js"
 
@@ -17,7 +17,7 @@ export function sendStats() {
     for (const { sent, ...rec } of Object.values(mine())) {
       if (sent) continue
       // Refused: the username belongs to an account that isn't signed in here. Keep it for later and go on.
-      try { await store.stats.put(rec, isNewer) } catch (e) { if (e.code === "permission-denied") continue; throw e }
+      try { await store.stats.put(rec, isNewer, keepDate) } catch (e) { if (e.code === "permission-denied") continue; throw e }
       const all = mine(), now = all[rec.id]
       // It may have moved on while it was being sent.
       if (now && now.at === rec.at) { now.sent = true; box.set(KEY, all) }
@@ -28,7 +28,7 @@ export function sendStats() {
 export function saveStats(rec) {
   const all = mine()
   if (!rec.user || !rec.hands || !isNewer(rec, all[rec.id])) return
-  all[rec.id] = rec
+  all[rec.id] = keepDate(rec, all[rec.id])
   // Drop the oldest once there are too many, but never one that hasn't been sent.
   const old = Object.values(all).filter((r) => r.sent).sort((a, b) => a.at - b.at)
   while (Object.keys(all).length > KEEP && old.length) delete all[old.shift().id]
@@ -43,8 +43,8 @@ export async function loadStats(user) {
   const store = await sharedStore(), got = {}
   let shared = !!store.live
   if (shared) try { for (const r of await store.stats.of(user)) got[r.id] = r } catch { shared = false }
-  for (const r of Object.values(mine())) if (r.user === user && isNewer(r, got[r.id])) got[r.id] = r
-  return { shared, rows: Object.values(got).map(withSize).sort((a, b) => b.at - a.at) }
+  for (const r of Object.values(mine())) if (r.user === user && isNewer(r, got[r.id])) got[r.id] = keepDate(r, got[r.id])
+  return { shared, rows: Object.values(got).map(withSize).sort((a, b) => playedAt(b) - playedAt(a)) }
 }
 // Names of people who played lately, for the look-up list.
 export async function recentPlayers() {
@@ -52,13 +52,13 @@ export async function recentPlayers() {
   const rows = [...Object.values(mine()), ...(store.live ? await store.stats.recent().catch(() => []) : [])].sort((a, b) => b.at - a.at)
   return [...new Map(rows.map((r) => [r.user, r.name])).entries()].slice(0, 12)
 }
-// Type tags for a list of players, as { user: key of TYPES }. Players without enough hands are left out.
+// Type tags for the people in an event, as { user: key of TYPES }, from their last month of play. Players without enough hands are left out.
 // Looked up at most once every ten minutes for each name.
 const known = {}
 export async function playerTypes(users) {
   const out = {}
   await Promise.all([...new Set(users)].filter(Boolean).map(async (u) => {
-    if (!known[u] || Date.now() - known[u].at > 600e3) known[u] = { at: Date.now(), type: loadStats(u).then((d) => playerType(d.rows.reduce(addStats, emptyStats())), () => null) }
+    if (!known[u] || Date.now() - known[u].at > 600e3) known[u] = { at: Date.now(), type: loadStats(u).then((d) => playerType(within(d.rows, EVENT_MONTHS, Date.now()).reduce(addStats, emptyStats())), () => null) }
     const k = await known[u].type; if (k) out[u] = k
   }))
   return out
