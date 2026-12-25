@@ -101,7 +101,7 @@ export default function App() {
   if (view.v === "drill") return <Solo key={view.game.t.id} game={view.game} onFinish={endPractice} onExit={lobby} />
   if (view.v === "admin") return <Admin store={store} onBack={lobby} />
   if (view.v === "masterpoints") return <Masterpoints store={store} acct={acct} onAccount={store?.auth && account} onBack={back} />
-  if (view.v === "ratings") return <Ratings store={store} acct={acct} onAccount={store?.auth && account} onBack={back} />
+  if (view.v === "ratings") return <Ratings store={store} acct={acct} who={who} onAccount={store?.auth && account} onBack={back} />
   if (view.v === "stats") return <Stats name={name} onBack={back} />
   if (view.v === "account" && store?.auth) return <Account auth={store.auth} acct={acct} guest={guest} onBack={back} />
   if (view.v === "solo") return <Solo key={view.game.t.id} game={view.game} onFinish={finish} onExit={lobby} />

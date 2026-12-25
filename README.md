@@ -79,11 +79,12 @@ Official tournaments (`src/schedule.js`) award masterpoints to players with an a
 
 Ratings are Elo-style: a player's number goes up when they finish ahead of more of the field than their rating predicts, and down when they finish ahead of fewer. The method is in `src/engine/ratings.js`.
 
-- 1500 is a new player and the Balanced bot. 100 points more means finishing ahead 64% of the time in a standard tournament.
+- 1500 is a new player, and the Balanced bot of version 5. 100 points more means finishing ahead 64% of the time in a standard tournament.
 - Only places count, so changing the scoring doesn't move the scale. Longer events count for more.
 - Each rating has a range that holds the true rating about 19 times out of 20. It narrows with play and widens slowly while a player is away. It is marked provisional while the range is over 90 points either way.
 - It is Glicko's method, except that one tournament counts as at most 3 separate games and not 17, because one good night beats most of the field. In simulations plain Glicko's range held the true rating only 52% to 60% of the time, and this one 92% to 95%.
-- **Only official tournaments count**, for players with an account who played at least half of their orbits. `npm run award -- <tournament id>` records the places in `src/ratings.data.js` along with the masterpoints, so commit both files.
+- **Only official tournaments count**, for people who played at least half of their orbits themselves. `npm run award -- <tournament id>` records the places in `src/ratings.data.js` along with the masterpoints, so commit both files.
+- **Without an account** a player is told apart by name and browser (`guestKey`) and marked "no account", so typing someone else's name doesn't reach their rating. The site can't prove that a guest and a later account are the same person, so nothing moves by itself. When you know they are, add a line to `src/rating-links.data.js`.
 - Everything is worked out again from that file, so the numbers in `RATING` can be changed at any time and past events follow.
 - **After changing the bots**, run `npm run rate-bots -- <new version> <old version>`. It seats both versions together, so the new bots' ratings are on the same scale and people's ratings keep their meaning. Until then a new version uses the ratings of the one before it.
 
