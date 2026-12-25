@@ -39,9 +39,10 @@ export function addStats(a, b) {
 export const statValue = (s, k) => (s[k][1] ? s[k][0] / s[k][1] : null)
 
 // h: one entry of an orbit's results. s: the seat. c: the counters to add to.
-export function countHand(h, s, c) {
+// `auto` counts hands played by the clock, the autopilot or a bot too.
+export function countHand(h, s, c, auto = false) {
   const mine = h.hist.filter((x) => x.s === s)
-  if (!mine.length || mine.some((x) => x.auto)) return c
+  if (!mine.length || (!auto && mine.some((x) => x.auto))) return c
   const n = h.start.length, off = (s - h.btn + n) % n, both = [c, (c.size[n] = c.size[n] || counters())]
   const add = (k, did) => both.forEach((x) => { x[k][1]++; if (did) x[k][0]++ })
   const pre = h.hist.filter((x) => x.st === 0), flop = h.hist.filter((x) => x.st === 1)
@@ -96,6 +97,16 @@ export function playerStats(res, id) {
     if (s >= 0) for (const h of run.st.results) countHand(h, s, c)
   }
   return c
+}
+
+// Stats for everyone in the event, bots included, from its first `orbits` finished orbits: { id: counters }.
+// A person's stats leave out hands that a bot or the clock played for them, also those from before they came in late.
+export function eventStats(res, orbits = res.orbits.length) {
+  const all = Object.fromEntries(res.players.map((p) => [p.id, emptyStats()]))
+  for (const o of res.orbits.slice(0, orbits)) for (const { spec, run } of o.tables) spec.seats.forEach((x, s) => {
+    if (x.human === res.players[x.id].human) for (const h of run.st.results) countHand(h, s, all[x.id], !x.human)
+  })
+  return all
 }
 
 // Names that differ only in capitals or spacing are the same player.
