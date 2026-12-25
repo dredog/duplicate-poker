@@ -4,7 +4,7 @@
 //
 // What it may know is the same for every Balanced bot at every table, and no more than a person in the event can see:
 // a bot's type where the event shows types, and otherwise how a player has played in the orbits already finished, at all tables.
-// Everything here is part of version 6. Changing any number changes hands already played, so that needs a new version.
+// Everything here is part of version 6, and so are countHand and countSpots, which it learns from. Changing any number changes hands already played, so that needs a new version.
 import { evaluate } from "./cards.js"
 import { potOf, seatName, posOf } from "./orbit.js"
 import { chart, handPct, handStrength, drawOuts, PLAIN } from "./bots.js"

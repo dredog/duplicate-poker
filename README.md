@@ -59,7 +59,7 @@ Each tournament's counts are saved as played, not worked out again later, becaus
 
 - **Tendencies** are compared with the Balanced bot in this same game, not with cash-game averages, because the ante changes what is normal. VPIP, PFR and 3-bet are compared at the table sizes the player played. They show once a player has 500 hands, the same number as the player type tag (`TAG_HANDS` in `src/engine/stats.js`). A tendency also needs at least 10 chances and a gap that is unlikely to be luck.
 - **Same cards** shows from the first scored orbit. It compares each board with the players who held the same cards in the same seat elsewhere, grouped by who folded and when.
-- **Practice against your habits** seats you with five bots that adjust to those tendencies and learn more after every orbit. They stay out of tournaments, where they would make tables unequal. Before 500 hands practice still works, but it doesn't list the player's habits. Practice isn't added to stats or averages.
+- **Practice against your habits** seats you with five bots that adjust to those tendencies and learn more after every orbit. They stay out of tournaments. There, only the Balanced bots adjust to players, and all of them know the same: shown bot types, and play from finished orbits (`balanced.js`). Before 500 hands practice still works, but it doesn't list the player's habits. Practice isn't added to stats or averages.
 - After changing the bots or charts, run `npm run baseline` to measure the Balanced bot again.
 
 ## Masterpoints

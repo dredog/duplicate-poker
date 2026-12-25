@@ -112,10 +112,23 @@ test("tournaments from before bot versions keep their results", () => {
   assert.equal(sum(compute({ id: "x", seed: "gold-two", format: "standard", stack: 200, bb: 2, bots: 2 }, {}, {})), "3110aef325e30d90")
   // Version 4, from before Balanced weighed its choices and Nearly Balanced was added.
   assert.equal(sum(compute({ id: "x", seed: "gold-four", format: "standard", stack: 200, bb: 2, bots: 4, imps: 2 }, {}, {})), "9a5964ec4aca9caa")
+  assert.equal(sum(compute({ id: "x", seed: "gold-four", format: "standard", stack: 200, bb: 2, bots: 5, imps: 2 }, {}, {})), "1f7a88db5c3cf0ba")
   // One person who times out and is then played by the old stand-in, Balanced.
   const t = T("standard", "gold-standard"), id = openSeats(t, {})[0], slots = { [id]: { name: "Ann", pid: "a", from: 0 } }, logs = {}, cache = {}
   let r; while (!(r = compute(t, slots, logs, cache)).done) { const w = r.current.tables.find((x) => !x.run.done); (logs[w.key] = logs[w.key] || {})[w.run.waiting.key] = w.run.outs[id] ? "A" : "t" }
   assert.equal(sum(r), "3adf35a9798b8add")
+})
+test("Balanced bots know the same at every table, and learn people only from finished orbits", () => {
+  // One person who calls everything, once with bot types shown and once with them hidden.
+  const play = (o) => { const t = { id: "x", seed: "learn", format: "open", stack: 200, bb: 2, bots: 6, imps: 2, win: 1, ...o }, id = openSeats(t, {})[0], slots = { [id]: { name: "Ann", pid: "a", from: 0 } }, logs = {}, cache = {}
+    let r; while (!(r = compute(t, slots, logs, cache)).done) { const w = r.current.tables.find((x) => !x.run.done); (logs[w.key] = logs[w.key] || {})[w.run.waiting.key] = "c" }
+    assert.deepEqual(compute(t, slots, logs, {}).standings, r.standings)   // a page that opens later works out the same
+    return { r, id } }
+  const { r, id } = play(), reads = (o) => o.tables.map((x) => x.spec.reads[id]).find(Boolean)
+  assert.equal(reads(r.orbits[0]).loose, 0); assert.ok(reads(r.orbits[11]).loose > .05 && reads(r.orbits[11]).lead < -.5 && reads(r.orbits[11]).open < .7)
+  const sum = (x) => createHash("sha256").update(JSON.stringify(x.standings.map((s) => [s.id, s.type, s.pct, s.diff, s.place]))).digest("hex").slice(0, 16)
+  // Version 6. If this fails, give the change a new version instead of updating the value.
+  assert.deepEqual([sum(r), sum(play({ reveal: false }).r)], ["667f856bf7383d3b", "bd88301dcba7a9c8"])
 })
 test("new tournaments never draw Fit or Fold or the stand-in, and draw Balanced most", () => {
   assert.ok(!("fit" in TYPES) && !(STANDIN in TYPES)); assert.equal(typeName("fit"), "Fit or Fold")
