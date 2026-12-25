@@ -105,6 +105,42 @@ export function scoreSeat(chips, bb, scale = IMPS) { // one seat, one entry per 
 
 // slots: { seatNumber: { name, pid, from, back } }   logs: { "o0t1": { h0_3: "c", ... } }
 // cache: any object kept between calls.
+
+// What a page has to follow, so that it doesn't pay a database read for every move at every table.
+// `tables` are logs to follow move by move: my own table while it plays. When a table ends, one of its players' pages adds
+// END to its log, and `ended` is the mark that finished tables of this orbit carry. A page that waits for the others follows
+// that mark only, and gets each table whole when it ends.
+// People leave, and somebody has to run their clock. Someone alone at a table is followed by a person at the next one. When
+// waiting takes long, the first person waiting follows the tables still going, then the next. `again`: ask again after so many ms.
+export const END = "end", WAIT = 30000
+const orbitMark = (key) => key.replace(/t\d+$/, "")
+const present = (x, auto) => x.spec.seats.filter((s) => s.human && !auto[s.id]).map((s) => s.id)
+export function tablesToFollow(t, slots, logs, me, cache, now = Date.now()) {
+  const none = { tables: [], ended: null, again: 0 }
+  if (!Object.keys(slots).length) return none
+  const res = compute(t, slots, logs, cache), cur = res.current, held = cache.held || []
+  // Stay with a table that has ended until its log says so.
+  const last = [res.orbits[res.orbits.length - 1], cur].filter(Boolean).flatMap((o) => o.tables).filter((x) => held.includes(x.key) && x.run.done && !logs[x.key]?.[END]).map((x) => x.key)
+  const out = (tables, more) => ({ ...none, ...more, tables: (cache.held = [...new Set([...tables, ...last])]) })
+  if (!cur) return out([])
+  const tabs = cur.tables, going = tabs.filter((x) => !x.run.done).map((x) => x.key), mine = tabs.findIndex((x) => x.spec.seats.some((s) => s.human && s.id === me)), people = tabs.map((x) => present(x, cur.startAuto))
+  if (mine >= 0 && !tabs[mine].run.done) {
+    const helper = (k) => { for (let i = 1; i < tabs.length; i++) { const p = people[(k + i) % tabs.length]; if (p.length) return p[0] } }
+    return out(tabs.filter((x, k) => k === mine || (!x.run.done && people[k].length === 1 && helper(k) === me)).map((x) => x.key))
+  }
+  // Someone without a seat has to see the first move, because that is when entering becomes late entry.
+  if (mine < 0 && res.g === 0 && !Object.values(logs).some((l) => Object.keys(l).length)) return out(going)
+  const ended = orbitMark(tabs[0].key); if (cache.wait?.ended !== ended) cache.wait = { ended, at: now }
+  const line = tabs.flatMap((x, k) => (x.run.done ? people[k] : [])), at = line.indexOf(me), left = cache.wait.at + WAIT * (at < 0 ? line.length + 3 : at + 1) - now
+  return left > 0 ? out([], { ended, again: left }) : out(going, { ended })
+}
+// Ended tables that this page should mark. Each page at the table waits a little longer than the one before it.
+export function tablesToMark(res, logs, me, live) {
+  return [res.orbits[res.orbits.length - 1], res.current].filter(Boolean).flatMap((o) => o.tables.filter((x) => live.includes(x.key) && x.run.done && !logs[x.key]?.[END]).map((x) => {
+    const p = present(x, x.run.auto), i = p.indexOf(me); return { key: x.key, mark: orbitMark(x.key), after: 4000 * (i < 0 ? p.length + 1 : i) }
+  }))
+}
+
 // Is a person's seat being played by a bot, and from which orbit do they play it again? null: they play it themselves.
 // `back` is 0 until they say they are back. `can` is false in the last orbit, when there is nothing left to come back for.
 export function awayState(t, res, slots, id) {
