@@ -19,7 +19,7 @@ export const blinds = (t) => ({ sb: bbOf(t) / 2, bb: bbOf(t), ante: bbOf(t) })
 export const FORMATS = {
   standard: { name: "Standard", size: 18, stages: [{ tables: 3, seats: 6, orbits: 6 }, { tables: 2, seats: 5, orbits: 6 }] },
   open: { name: "No cut", size: 18, stages: [{ tables: 3, seats: 6, orbits: 12 }] },
-  short: { name: "Short", size: 18, stages: [{ tables: 3, seats: 6, orbits: 2 }, { tables: 2, seats: 5, orbits: 2 }] },
+  short: { name: "Short", size: 18, stages: [{ tables: 3, seats: 6, orbits: 4 }, { tables: 2, seats: 5, orbits: 4 }] },
   long: { name: "Long", size: 18, stages: [{ tables: 3, seats: 6, orbits: 8 }, { tables: 2, seats: 5, orbits: 8 }] },
   three: { name: "Three-stage", size: 28, stages: [{ tables: 4, seats: 7, orbits: 5 }, { tables: 3, seats: 6, orbits: 5 }, { tables: 2, seats: 5, orbits: 6 }] },
 }
