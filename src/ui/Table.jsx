@@ -38,8 +38,9 @@ export default function Table({ st, me, auto, reveal }) {
   </div>
 }
 
-// How far one tap moves the bet: a round number, roughly 4 to 10% of most pots. A pot of 300 gives 25.
-const stepFor = (pot) => [100, 50, 25, 10].find((n) => n <= pot / 10) || 5
+// How far one tap moves the bet: a round number, roughly 4 to 10% of the pot and never under half a big blind.
+// A pot of 300 gives 25, a pot of 60 gives 5.
+const stepFor = (pot, bb) => Math.max([100, 50, 25, 10, 5, 2].find((n) => n <= pot / 10) || 1, Math.ceil(bb / 2))
 
 // Holding repeats, and after a second or so moves five steps at a time.
 function Step({ label, sign, id, off, onStep }) {
@@ -62,22 +63,24 @@ export function BetControls({ st, onAct, left }) {
   const L = legal(st), pot = potOf(st), bb = st.spec.bb, [to, setTo] = useState(0)
   const id = st.hand + "_" + st.k
   const fit = (v) => Math.max(L.min, Math.min(L.max, Math.round(v)))
-  const presets = st.street === 0 && st.cur <= bb ? [["2.2x", 2.2 * bb], ["3x", 3 * bb], ["4x", 4 * bb]] : st.street === 0 ? [["2.5x", st.cur * 2.5], ["3x", st.cur * 3], ["4x", st.cur * 4]]
+  const presets = st.street === 0 && st.cur <= bb ? [bb < 5 ? ["2x", 2 * bb] : ["2.2x", 2.2 * bb], ["3x", 3 * bb], ["4x", 4 * bb]] : st.street === 0 ? [["2.5x", st.cur * 2.5], ["3x", st.cur * 3], ["4x", st.cur * 4]]
     : [["33%", .33], ["50%", .5], ["75%", .75], ["Pot", 1]].map(([l, f]) => [l, st.cur + (pot + L.toCall) * f])
   useEffect(() => setTo(fit(presets[st.street ? 1 : 0][1])), [id]) // eslint-disable-line
   // Land on whole steps: with a step of 25, + goes from 99 to 100 and − from 99 to 75.
-  const step = stepFor(pot + L.toCall)
+  const step = stepFor(pot + L.toCall, bb)
   const nudge = (n) => setTo((v) => fit(((n > 0 ? Math.floor : Math.ceil)(fit(v) / step) + n) * step))
   const word = st.cur === 0 ? "Bet" : "Raise to"
+  // Every action keeps its place: one that isn't allowed right now is dimmed, never removed.
+  const sized = L.canRaise && L.min < L.max
   return <div className="controls">
     {left != null && <div className={"shot " + (left <= 10 ? "hurry" : "")}>{left}s to act</div>}
-    <div className="row">
-      {L.toCall > 0 && <button className="b red" onClick={() => onAct("f")}>Fold</button>}
+    <div className="acts">
+      <button className="b red" disabled={!L.toCall} onClick={() => onAct("f")}>Fold</button>
       {L.toCall > 0 ? <button className="b green" onClick={() => onAct("c")}>Call {L.toCall}</button> : <button className="b slate" onClick={() => onAct("c")}>Check</button>}
-      {L.canRaise && L.min < L.max && <button className="b orange" onClick={() => onAct("r" + fit(to))}>{word} {fit(to)}</button>}
-      {L.canRaise && <button className="b purple" onClick={() => onAct("r" + L.max)}>All in {st.chips[L.seat]}</button>}
+      <button className="b orange" disabled={!sized} onClick={() => onAct("r" + fit(to))}>{sized ? `${word} ${fit(to)}` : st.cur === 0 ? "Bet" : "Raise"}</button>
+      <button className="b purple" disabled={!L.canRaise} onClick={() => onAct("r" + L.max)}>All in {st.chips[L.seat]}</button>
     </div>
-    {L.canRaise && L.min < L.max && <>
+    {sized && <>
       <div className="row small">{presets.map(([l, v]) => <button key={l} className={"chip " + (fit(v) === fit(to) ? "on" : "")} onClick={() => setTo(fit(v))}>{l} <span>{fit(v)}</span></button>)}</div>
       <div className="row size">
         <Step label="Bet less" sign="−" id={id} off={fit(to) <= L.min} onStep={(n) => nudge(-n)} />
