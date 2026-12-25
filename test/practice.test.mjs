@@ -22,7 +22,7 @@ test("each habit gets the right answer", () => {
   assert.ok(bb.bluff > 1.8 && station.bluff < .2 && station.big > 0 && station.thin > 0)
   assert.ok(table("f f f r25 f c c r30", 0)({ afq: -1 }).loose < 0)
 })
-const T = (known) => ({ id: "p", seed: "prac", format: "practice", stack: 1000, bots: BOTS, known })
+const T = (known) => ({ id: "p", seed: "prac", format: "practice", stack: 200, bb: 2, bots: BOTS, known })
 const finish = (t, choose) => {
   const slots = { 0: { name: "Ann", pid: "me", from: 0 } }, logs = {}, cache = {}; let r, n = 0
   while (!(r = compute(t, slots, logs, cache)).done) { assert.ok(++n < 900); const x = r.current.tables[0]; (logs[x.key] = logs[x.key] || {})[x.run.waiting.key] = choose(x.run.st) }

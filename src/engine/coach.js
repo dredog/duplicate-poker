@@ -3,9 +3,7 @@
 import { chart, handIndex } from "./bots.js"
 import { seatName } from "./orbit.js"
 import { BASELINE, USUAL } from "./baseline.js"
-import { BOTS } from "./profiles.js"
 
-const BB = 10
 // ── What gets counted ──
 // Five ways a board can part from the same cards at another table. Each is [boards, total bb gained, total of squares].
 export const SITS = {
@@ -26,15 +24,15 @@ const KEEP = { worst: 4, best: 2 }, MIN_SWING = 5
 const keepTop = (list, ex, side) => { list.push(ex); list.sort((a, b) => (side === "worst" ? a.x - b.x : b.x - a.x)); list.length = Math.min(list.length, KEEP[side]) }
 const counted = (h, s) => { const mine = h.hist.filter((x) => x.s === s); return h.start[s] > 0 && mine.length > 0 && !mine.some((x) => x.auto) }
 
-// v: the bot version, which says which charts apply. h: my result for one board. others: results of the same board and seat elsewhere.
-export function countBoard(c, h, s, others, tag = {}, v = BOTS) {
+// v: the bot version, which says which charts apply. bb: the big blind in chips. h: my result for one board. others: results of the same board and seat elsewhere.
+export function countBoard(c, h, s, others, tag, v, bb) {
   if (!counted(h, s)) return c
-  countSpots(c, h, s, v)
+  countSpots(c, h, s, v, bb)
   const them = others.filter((o) => o.start[s] > 0 && o.hist.some((x) => x.s === s))
   if (!them.length) return c
-  const mine = h.net[s] / BB, mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, groups = {}
-  for (const o of them) { const k = sitOf(how(h, s), how(o, s)); if (k) (groups[k] = groups[k] || []).push(o.net[s] / BB) }
-  put(c.all, mine - mean(them.map((o) => o.net[s] / BB)))
+  const mine = h.net[s] / bb, mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, groups = {}
+  for (const o of them) { const k = sitOf(how(h, s), how(o, s)); if (k) (groups[k] = groups[k] || []).push(o.net[s] / bb) }
+  put(c.all, mine - mean(them.map((o) => o.net[s] / bb)))
   for (const k in groups) {
     const their = mean(groups[k]), x = mine - their
     put(c[k], x)
@@ -45,7 +43,7 @@ export function countBoard(c, h, s, others, tag = {}, v = BOTS) {
 }
 
 // Decisions that can be judged without the other tables.
-export function countSpots(c, h, s, v = BOTS) {
+export function countSpots(c, h, s, v, bb) {
   const add = (k, did) => { c[k][1]++; if (did) c[k][0]++ }, n = h.start.length, at = (x) => seatName((x - h.btn + n) % n, n)
   // Bets faced on the turn and river.
   let bet = false, street = 0
@@ -57,8 +55,8 @@ export function countSpots(c, h, s, v = BOTS) {
   // The first decision before the flop, against the opening chart. Only spots the charts cover: nobody in yet, or one normal-sized raise.
   const pre = h.hist.filter((x) => x.st === 0), i = pre.findIndex((x) => x.s === s); if (i < 0) return c
   const before = pre.slice(0, i).filter((x) => x.a !== "f"), me = at(s), my = pre[i]
-  if (before.length > 1 || (before.length && (before[0].a !== "r" || before[0].to > 3 * BB)) || (!before.length && me === "BB")) return c
-  const eff = Math.min(h.start[s], Math.max(...h.start.filter((_, j) => j !== s && !pre.slice(0, i).some((x) => x.s === j && x.a === "f")))) / BB
+  if (before.length > 1 || (before.length && (before[0].a !== "r" || before[0].to > 3 * bb)) || (!before.length && me === "BB")) return c
+  const eff = Math.min(h.start[s], Math.max(...h.start.filter((_, j) => j !== s && !pre.slice(0, i).some((x) => x.s === j && x.a === "f")))) / bb
   const ch = before.length ? chart(v, eff, "vsopen", me, at(before[0].s)) : chart(v, eff, "open", me); if (!ch) return c
   const j = handIndex(h.hole[s]), r = ch.r[j], play = r + ch.c[j], d = before.length ? "d" : "o"
   if (play <= .02) add(d + "Loose", my.a !== "f")
@@ -73,7 +71,7 @@ export function playerCoach(res, id) {
   res.orbits.forEach((o, g) => {
     const k = o.tables.findIndex((t) => t.spec.seats.some((x) => x.id === id && x.human)); if (k < 0) return
     const s = o.tables[k].spec.seats.findIndex((x) => x.id === id), rs = o.tables.map((t) => t.run.st.results)
-    rs[k].forEach((h, b) => countBoard(c, h, s, rs.filter((_, j) => j !== k).map((r) => r[b]), { o: g + 1, b: b + 1 }, o.tables[k].spec.bots || 1))
+    rs[k].forEach((h, b) => countBoard(c, h, s, rs.filter((_, j) => j !== k).map((r) => r[b]), { o: g + 1, b: b + 1 }, o.tables[k].spec.bots || 1, o.tables[k].spec.bb))
   })
   return c
 }

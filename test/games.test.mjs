@@ -7,7 +7,7 @@ import { makeGame, gameSpec, replay, scoreGame, mergeLog, orbitCount, dealsInOrb
 
 import { BOTS } from "../src/engine/profiles.js"
 import { isNewer } from "../src/engine/stats.js"
-const game = (deals, seed = "g1") => makeGame({ id: "ABCDEF", seed, deals, stack: 1000 })
+const game = (deals, seed = "g1") => makeGame({ id: "ABCDEF", seed, deals, stack: 200 })
 // Play one orbit the way the page does. `pick` chooses for the person.
 function playOrbit(t, o, pick) {
   const st = createOrbit(gameSpec(t, o)), me = mySeatIn(st); let log = ""

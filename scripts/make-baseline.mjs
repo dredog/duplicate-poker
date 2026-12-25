@@ -2,19 +2,19 @@
 // Player feedback compares people with these numbers, so run it again after changing the bots or the charts:
 //   npm run baseline
 import { writeFileSync } from "node:fs"
-import { compute, BOTS } from "../src/engine/tournament.js"
+import { compute, BOTS, BB, FULL } from "../src/engine/tournament.js"
 import { emptyStats, countHand } from "../src/engine/stats.js"
 import { emptyCoach, countBoard, TENDENCIES, SITS } from "../src/engine/coach.js"
 
 const N = +process.argv[2] || 45, s = emptyStats(), c = emptyCoach()
 for (let i = 0; i < N; i++) {
-  const r = compute({ id: "b", seed: "baseline" + i, format: i % 3 ? "standard" : "three", stack: 1000, bots: BOTS }, {}, {})
+  const r = compute({ id: "b", seed: "baseline" + i, format: i % 3 ? "standard" : "three", stack: FULL, bb: BB, bots: BOTS }, {}, {})
   for (const o of r.orbits) {
     const rs = o.tables.map((t) => t.run.st.results)
     rs.flat().forEach((h) => h.hist.forEach((x) => { delete x.auto }))   // bots' moves are marked as nobody's choice
     o.tables.forEach((t, k) => t.spec.seats.forEach((p, seat) => {
       if (p.type !== "balanced") return
-      rs[k].forEach((h, b) => { if (h.start[seat] > 0 && h.hist.some((x) => x.s === seat)) { countHand(h, seat, s); countBoard(c, h, seat, rs.filter((_, j) => j !== k).map((q) => q[b])) } })
+      rs[k].forEach((h, b) => { if (h.start[seat] > 0 && h.hist.some((x) => x.s === seat)) { countHand(h, seat, s); countBoard(c, h, seat, rs.filter((_, j) => j !== k).map((q) => q[b]), {}, BOTS, BB) } })
     }))
   }
 }
