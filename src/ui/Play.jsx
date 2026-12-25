@@ -151,12 +151,12 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   const gone = st.spec.seats.filter((s) => s.human && s.id !== me && R.auto[s.id] && !orb.startAuto[s.id])
   for (const s of gone) told.current[g + "|" + s.id] ??= st.hand
   const news = gone.filter((s) => told.current[g + "|" + s.id] === st.hand).map((s) => s.name)
-  return <div className="play">{bar}
+  return <div className="play"><div className="top">{bar}
     <div className="info"><span>{F.stages.length > 1 && `Stage ${orb.stage + 1} · `}Orbit {orb.orbit + 1}/{S.orbits} · Board {st.hand + 1}/{S.seats}</span><span>Table {k + 1}</span>
-      <span>This orbit <b className={tone(net)}>{signed(net)}</b></span>{prev && <Rank res={res} g={g} stage={orb.stage} F={F} me={me} mine={prev} reveal={reveal} turn={mineNow} left={left} />}</div>
+      <span>This orbit <b className={tone(net)}>{signed(net)}</b></span>{prev && <Rank res={res} g={g} stage={orb.stage} F={F} me={me} mine={prev} reveal={reveal} turn={mineNow} left={left} />}</div></div>
     {lostBar}{awayBar}{news.length > 0 && <div className="banner" role="status"><b>{news.join(" and ")}</b> ran out of time twice. A bot is playing {news.length > 1 ? "their seats" : "their seat"} now.</div>}{err && <div className="banner bad" role="alert">{err}</div>}
     <Table st={st} me={mySeat} auto={R.auto} reveal={reveal} />
-    <div className="dock">
+    <div className={"dock" + (clocked ? " timed" : "")}>
       {over ? <div className="result"><div><b>{h.winners.map((w) => (w === mySeat ? "You" : st.spec.seats[w].name)).join(" and ") || "Nobody"}</b> {h.winners.length > 1 ? "split" : h.winners[0] === mySeat ? "win" : "wins"} {h.pot}{h.showdown ? ` with ${article(h.names[h.winners[0]])}` : ""}</div>
         <div className={"net " + tone(h.net[mySeat])}>{signed(h.net[mySeat])} this board</div>
         {h.start[mySeat] > 0 && <button className="b green" autoFocus onClick={() => setAck(true)}>{st.hand + 1 >= S.seats ? "Score this orbit" : "Next board"}</button>}</div>

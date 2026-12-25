@@ -26,10 +26,23 @@ function Seat({ st, s, me, spot, auto, reveal }) {
   </div>
 }
 
+// Where each seat goes, clockwise from mine at the bottom, as shares of the free space: [x, y], 0 to 1.
+// One set for a tall table (phones) and one for a wide table (laptops, and phones on their side).
+// Seats on the same side are at least one seat height apart, so the table can shrink a lot before anything touches.
+const around = (left, top) => [[.5, 1], ...left, ...top, ...left.map(([x, y]) => [1 - x, y]).reverse()]
+const TALL = {
+  2: around([], [[.5, 0]]), 3: around([[0, .15]], []), 4: around([[0, .4]], [[.5, 0]]), 5: around([[0, .74], [0, .08]], []), 6: around([[0, .86], [0, .16]], [[.5, 0]]),
+  7: around([[0, 1], [0, .5]], [[.12, 0], [.88, 0]]),
+}
+const WIDE = {
+  2: around([], [[.5, 0]]), 3: around([[.1, .1]], []), 4: around([[0, .4]], [[.5, 0]]), 5: around([[.05, .84], [.12, .06]], []), 6: around([[.05, .86], [.05, .14]], [[.5, 0]]),
+  7: around([[.06, 1], [0, .4]], [[.3, 0], [.7, 0]]),
+}
+
 export default function Table({ st, me, auto, reveal }) {
-  const spots = Array.from({ length: st.n }, (_, i) => { const a = Math.PI / 2 + (Math.PI * 2 * i) / st.n; return { left: 50 + 41 * Math.cos(a) + "%", top: 49 + (i ? 39 : 37) * Math.sin(a) + "%" } })
+  const spots = TALL[st.n].map(([x, y], i) => ({ "--x": x, "--y": y, "--wx": WIDE[st.n][i][0], "--wy": WIDE[st.n][i][1] }))
   const from = me >= 0 ? me : 0, over = st.phase === "handOver", board = over ? st.runout : st.board
-  return <div className="felt-wrap">
+  return <div className="felt-wrap"><div className={"seats" + (st.n > 6 ? " many" : "")}>
     <div className="felt" />
     <div className="mid">
       <div className="street">{over ? "result" : STREETS[st.street]}</div>
@@ -37,7 +50,7 @@ export default function Table({ st, me, auto, reveal }) {
       <div className="board">{board.map((c) => <Card key={c} c={c} size="s" />)}</div>
     </div>
     {spots.map((p, i) => { const s = (from + i) % st.n; return <Seat key={s} st={st} s={s} me={me} spot={p} auto={auto} reveal={reveal} /> })}
-  </div>
+  </div></div>
 }
 
 // How far one tap moves the bet: a round number, roughly 4 to 10% of the pot and never under half a big blind.
@@ -72,7 +85,7 @@ export function BetControls({ st, onAct, left }) {
   const step = stepFor(pot + L.toCall, bb)
   const nudge = (n) => setTo((v) => fit(((n > 0 ? Math.floor : Math.ceil)(fit(v) / step) + n) * step))
   const word = st.cur === 0 ? "Bet" : "Raise to"
-  // Every action keeps its place: one that isn't allowed right now is dimmed, never removed.
+  // Every action keeps its place: one that isn't allowed right now is dimmed, never removed. The same goes for the bet sizes.
   const sized = L.canRaise && L.min < L.max
   return <div className="controls">
     {left != null && <div className={"shot " + (left <= 10 ? "hurry" : "")}>{left}s to act</div>}
@@ -80,15 +93,13 @@ export function BetControls({ st, onAct, left }) {
       <button className="b red" disabled={!L.toCall} onClick={() => onAct("f")}>Fold</button>
       {L.toCall > 0 ? <button className="b green" onClick={() => onAct("c")}>Call {L.toCall}</button> : <button className="b slate" onClick={() => onAct("c")}>Check</button>}
       <button className="b orange" disabled={!sized} onClick={() => onAct("r" + fit(to))}>{sized ? `${word} ${fit(to)}` : st.cur === 0 ? "Bet" : "Raise"}</button>
-      <button className="b purple" disabled={!L.canRaise} onClick={() => onAct("r" + L.max)}>All in {st.chips[L.seat]}</button>
     </div>
-    {sized && <>
-      <div className="row small">{presets.map(([l, v]) => <button key={l} className={"chip " + (fit(v) === fit(to) ? "on" : "")} onClick={() => setTo(fit(v))}>{l} <span>{fit(v)}</span></button>)}</div>
-      <div className="row size">
-        <Step label="Bet less" sign="−" id={id} off={fit(to) <= L.min} onStep={(n) => nudge(-n)} />
-        <input aria-label="Type a bet size" type="number" inputMode="numeric" value={to} onChange={(e) => setTo(+e.target.value)} onKeyDown={(e) => e.key === "Enter" && onAct("r" + fit(to))} />
-        <Step label="Bet more" sign="+" id={id} off={fit(to) >= L.max} onStep={nudge} />
-      </div>
-    </>}
+    <div className="presets">{presets.map(([l, v]) => <button key={l} disabled={!sized} className={"chip " + (sized && fit(v) === fit(to) ? "on" : "")} onClick={() => setTo(fit(v))}>{l}{sized && <> <span>{fit(v)}</span></>}</button>)}</div>
+    <div className="size">
+      <Step label="Bet less" sign="−" id={id} off={!sized || fit(to) <= L.min} onStep={(n) => nudge(-n)} />
+      <input aria-label="Type a bet size" type="number" inputMode="numeric" disabled={!sized} value={sized ? to : ""} onChange={(e) => setTo(+e.target.value)} onKeyDown={(e) => e.key === "Enter" && onAct("r" + fit(to))} />
+      <Step label="Bet more" sign="+" id={id} off={!sized || fit(to) >= L.max} onStep={nudge} />
+    </div>
+    <button className="b purple" disabled={!L.canRaise} onClick={() => onAct("r" + L.max)}>All in {st.chips[L.seat]}</button>
   </div>
 }
