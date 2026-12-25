@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { legal, potOf, seatName, posOf, STREETS } from "../engine/orbit.js"
 import { typeName } from "../engine/profiles.js"
 import { useTypeName } from "./PlayerTag.jsx"
@@ -38,6 +38,23 @@ export default function Table({ st, me, auto, reveal }) {
   </div>
 }
 
+// One big blind a tap. Holding repeats, and after a second or so moves five at a time.
+function Step({ label, sign, id, off, onStep }) {
+  const timer = useRef(0), step = useRef(onStep)
+  step.current = onStep
+  const stop = () => clearTimeout(timer.current)
+  const start = (e) => {
+    if (e.button) return
+    stop()
+    let k = 0
+    const go = () => { step.current(k > 12 ? 5 : 1); timer.current = setTimeout(go, k++ ? 90 : 400) }
+    go()
+  }
+  useEffect(() => stop, [id, off])
+  return <button className="step" aria-label={label} disabled={off} onPointerDown={start} onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop}
+    onContextMenu={(e) => e.preventDefault()} onClick={(e) => e.detail === 0 && onStep(1)}>{sign}</button>
+}
+
 export function BetControls({ st, onAct, left }) {
   const L = legal(st), pot = potOf(st), bb = st.spec.bb, [to, setTo] = useState(0)
   const id = st.hand + "_" + st.k
@@ -45,6 +62,8 @@ export function BetControls({ st, onAct, left }) {
   const presets = st.street === 0 && st.cur <= bb ? [["2.2x", 2.2 * bb], ["3x", 3 * bb], ["4x", 4 * bb]] : st.street === 0 ? [["2.5x", st.cur * 2.5], ["3x", st.cur * 3], ["4x", st.cur * 4]]
     : [["33%", .33], ["50%", .5], ["75%", .75], ["Pot", 1]].map(([l, f]) => [l, st.cur + (pot + L.toCall) * f])
   useEffect(() => setTo(fit(presets[st.street ? 1 : 0][1])), [id]) // eslint-disable-line
+  // Whole big blinds: from 25, + gives 30 and − gives 20.
+  const nudge = (n) => setTo((v) => fit(n > 0 ? (Math.floor(fit(v) / bb) + n) * bb : (Math.ceil(fit(v) / bb) + n) * bb))
   const word = st.cur === 0 ? "Bet" : "Raise to"
   return <div className="controls">
     {left != null && <div className={"shot " + (left <= 10 ? "hurry" : "")}>{left}s to act</div>}
@@ -56,7 +75,11 @@ export function BetControls({ st, onAct, left }) {
     </div>
     {L.canRaise && L.min < L.max && <>
       <div className="row small">{presets.map(([l, v]) => <button key={l} className={"chip " + (fit(v) === fit(to) ? "on" : "")} onClick={() => setTo(fit(v))}>{l} <span>{fit(v)}</span></button>)}</div>
-      <div className="row slide"><input aria-label="Bet size" type="range" min={L.min} max={L.max} step="5" value={to} onChange={(e) => setTo(+e.target.value)} /><input aria-label="Type a bet size" type="number" inputMode="numeric" value={to} onChange={(e) => setTo(+e.target.value)} onKeyDown={(e) => e.key === "Enter" && onAct("r" + fit(to))} /></div>
+      <div className="row size">
+        <Step label="Bet less" sign="−" id={id} off={fit(to) <= L.min} onStep={(n) => nudge(-n)} />
+        <input aria-label="Type a bet size" type="number" inputMode="numeric" value={to} onChange={(e) => setTo(+e.target.value)} onKeyDown={(e) => e.key === "Enter" && onAct("r" + fit(to))} />
+        <Step label="Bet more" sign="+" id={id} off={fit(to) >= L.max} onStep={nudge} />
+      </div>
     </>}
   </div>
 }
