@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { SCHEDULED } from "./schedule.js"
+import { official } from "./schedule.js"
 import { sharedStore, localStore, box, whoAmI } from "./store/index.js"
 import { isGame, isCode, makeGame, newCode } from "./engine/games.js"
 import { openSeats, FORMATS, BOTS, BB, FULL, IMPS } from "./engine/tournament.js"
@@ -18,7 +18,7 @@ import PracticeSetup from "./ui/Practice.jsx"
 import Masterpoints from "./ui/Masterpoints.jsx"
 import { PlayerTypes } from "./ui/PlayerTag.jsx"
 import { sendStats } from "./store/stats.js"
-import { Page } from "./ui/bits.jsx"
+import { Page, useNow } from "./ui/bits.jsx"
 
 const newId = () => "t" + Math.random().toString(36).slice(2, 9)
 const newSeed = () => Math.random().toString(36).slice(2) + Date.now().toString(36)
@@ -38,7 +38,8 @@ export default function App() {
   useEffect(() => store?.auth?.watch(setAcct), [store])
   useEffect(() => { sendStats() }, [acct?.name]) // anything left over from last time, or refused until its owner signed in
   useEffect(() => (store ? store.list(setListed, () => {}) : undefined), [store])
-  const live = [...SCHEDULED.map((t) => ({ ...t, official: true })), ...listed.filter((t) => !SCHEDULED.some((s) => s.id === t.id) && FORMATS[t.format])].map((t) => ({ ...t, live: true }))
+  const events = official(useNow(60000))
+  const live = [...events.map((t) => ({ ...t, official: true })), ...listed.filter((t) => !events.some((s) => s.id === t.id) && FORMATS[t.format])].map((t) => ({ ...t, live: true }))
 
   // A link ending in #<tournament id> opens that tournament, and #about the page that explains the format.
   const go = (v) => { setView(v); try { if (v.t) location.hash = v.t.id; else if (v.v === "about") location.hash = "about"; else if (location.hash) location.hash = "lobby" } catch { /* framed */ } scrollTo(0, 0) }

@@ -30,7 +30,7 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
   const slots = data?.slots || {}, people = Object.values(slots), mine = Object.keys(slots).find((i) => who.pids.includes(slots[i].pid))
   const signed = people.map((p) => p.name).join("\n")
   useEffect(() => setNames(signed ? signed.split("\n") : []), [signed, setNames])
-  const begun = now >= t.startAt && people.length > 0
+  const begun = now >= t.startAt && people.length > 0, closed = now > t.closes && !people.length
   useFreshPage(store.kind === "firebase" && !begun)
   const res = useMemo(() => (data && begun ? compute(t, data.slots, data.logs, cache.current) : null), [t, data, begun])
   const any = !!data && Object.values(data.logs).some((l) => Object.keys(l).length), g = res ? res.g : 0
@@ -48,6 +48,7 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
   // A page left open since before an update would work the bots out differently from everyone else.
   if (t.bots > BOTS) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">This tournament needs the newest version of the game.</p><button className="b green full" onClick={() => location.reload()}>Reload the page</button></Page>
   if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || (slow || lost ? "The tournament can't be reached yet. Still trying." : "Loading…")}</p></Page>
+  if (closed) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">Nobody signed up, so this one wasn't played. The next one is on the front page.</p></Page>
   if (begun && mine != null) return <Play t={t} data={data} store={store} me={+mine} onExit={onExit} onFinish={(r) => onFinish(t, r, +mine)} />
   if (res && (watching || !canLate || full)) return <Page wide onBack={onExit}><h2>{t.name}</h2><p className="sub">{res.done ? "This tournament is over." : `Orbit ${g + 1} is being played. ${full ? "Every seat is taken." : "Entry has closed."}`}</p><Standings rows={wholeField(res)} awards={eventAwards(t, slots, res).rows} reveal={res.done || showsTypes(t)} cuts={cutLines(F, res.stage, res.done)} /><LookBack orbits={res.orbits} reveal={res.done || showsTypes(t)} /></Page>
   return <Page wide onBack={onExit}><div className="over">Live tournament</div><h2>{t.name}</h2>

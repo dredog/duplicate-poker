@@ -1,5 +1,5 @@
 // Official tournaments that have ended but aren't in src/awards.data.js yet, worked out from their saved actions.
-import { SCHEDULED } from "../schedule.js"
+import { official } from "../schedule.js"
 import { AWARDS } from "../awards.data.js"
 import { compute } from "../engine/tournament.js"
 import { eventAwards } from "../engine/masterpoints.js"
@@ -8,7 +8,8 @@ import { once } from "./index.js"
 const known = {}
 export async function waitingAwards(store) {
   if (!store?.auth) return []
-  const due = SCHEDULED.filter((t) => t.startAt < Date.now() && !AWARDS.some((e) => e.id === t.id)), out = []
+  // Daily ones that nobody played are never recorded, so look back only a week.
+  const due = official(Date.now(), 7).filter((t) => t.startAt < Date.now() && !AWARDS.some((e) => e.id === t.id)), out = []
   for (const s of due) {
     if (!known[s.id]) {
       const t = { ...s, official: true }, { slots, logs } = await once(store, t.id)

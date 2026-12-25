@@ -1,5 +1,5 @@
-import { useState } from "react"
-import { BB, FULL, STACKS, FORMATS, boardsIn, orbitsIn } from "../engine/tournament.js"
+import { useEffect, useState } from "react"
+import { BB, FULL, STACKS, FORMATS, CHOICES, boardsIn, orbitsIn } from "../engine/tournament.js"
 import { rating, tier } from "../engine/rating.js"
 import { GameList } from "./Games.jsx"
 import { mpOf, mps } from "./Masterpoints.jsx"
@@ -7,15 +7,18 @@ import { rankOf } from "../engine/masterpoints.js"
 import { Page, Countdown, clockTime, useNow, mainText, ord } from "./bits.jsx"
 
 const shape = (f) => f.stages.map((s) => `${s.tables} tables of ${s.seats} for ${s.orbits} orbits`).join(", then ")
-const Formats = ({ val, set }) => <div className="formats" role="radiogroup" aria-label="Length">{Object.entries(FORMATS).map(([k, f]) => <button key={k} role="radio" aria-checked={k === val} className={k === val ? "on" : ""} onClick={() => set(k)}><b>{f.name}</b><span>{f.size} players · {boardsIn(f)} boards</span><small>{shape(f)}</small></button>)}</div>
+const Formats = ({ val, set }) => <div className="formats" role="radiogroup" aria-label="Length">{Object.entries(CHOICES).map(([k, f]) => <button key={k} role="radio" aria-checked={k === val} className={k === val ? "on" : ""} onClick={() => set(k)}><b>{f.name}</b><span>{f.size} players · {boardsIn(f)} boards</span><small>{shape(f)}</small></button>)}</div>
 export const Stacks = ({ val, set }) => <div className="pick"><span>Stack each orbit</span>{STACKS.map((v) => <button key={v} className={"chip " + (v === val ? "on" : "")} aria-pressed={v === val} onClick={() => set(v)}>{v / BB} bb</button>)}</div>
 
 export default function Lobby({ name, setName, acct, onAccount, history, saved, onSolo, onResume, live, store, onOpen, onCreate, onAbout, onDefs, onStats, onCoach, onPractice, onMasterpoints, onAdmin, games, myGames, onGame, onNewGame, onCode, notice }) {
-  const [mode, setMode] = useState(""), [fmt, setFmt] = useState("standard"), [stack, setStack] = useState(FULL), [show, setShow] = useState(true), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
+  const [mode, setMode] = useState(""), [fmt, setFmt] = useState("open"), [stack, setStack] = useState(FULL), [show, setShow] = useState(true), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
   const [title, setTitle] = useState(""), [when, setWhen] = useState("5"), [at, setAt] = useState("")
   const now = useNow(5000), r = rating(history), best = history.length ? Math.min(...history.map((h) => h.place)) : null
   const need = (f) => () => { if (!name.trim()) { setMsg("Enter a username first."); document.getElementById("name")?.focus(); return } setMsg(""); f() }
-  const upcoming = live.filter((t) => t.startAt > now - 3 * 3600e3).sort((a, b) => a.startAt - b.startAt)
+  // A daily tournament that nobody signed up for leaves the list when it closes.
+  const [empty, setEmpty] = useState({}), over = live.filter((t) => t.closes < now && t.startAt > now - 3 * 3600e3).map((t) => t.id).join()
+  useEffect(() => { if (store?.count) for (const id of over.split(",").filter(Boolean)) store.count(id).then((n) => setEmpty((e) => ({ ...e, [id]: !n })), () => {}) }, [over, store])
+  const upcoming = live.filter((t) => t.startAt > now - 3 * 3600e3 && !empty[t.id]).sort((a, b) => a.startAt - b.startAt)
   const create = async () => {
     const startAt = when === "at" ? new Date(at).getTime() : Date.now() + when * 60e3
     if (!(startAt > Date.now() - 60e3)) return setMsg("Pick a start time in the future.")

@@ -2,15 +2,15 @@
 // The database can be written to by any page, so the result is worked out again from the saved actions and must
 // agree with the result saved when the tournament ended. Look the list over before committing it.
 import fs from "node:fs"
-import { SCHEDULED } from "../src/schedule.js"
+import { official } from "../src/schedule.js"
 import { AWARDS } from "../src/awards.data.js"
 import { compute } from "../src/engine/tournament.js"
 import { savedResult } from "../src/engine/result.js"
 import { eventAwards } from "../src/engine/masterpoints.js"
 
 const stop = (why) => { console.error(why); process.exit(1) }
-const id = process.argv[2], found = SCHEDULED.find((x) => x.id === id)
-if (!found) stop(`Usage: npm run award -- <tournament id>. Official tournaments: ${SCHEDULED.map((x) => x.id).join(", ")}`)
+const id = process.argv[2], listed = official(), found = listed.find((x) => x.id === id)
+if (!found) stop(`Usage: npm run award -- <tournament id>. The latest official tournaments: ${listed.slice(-8).map((x) => x.id).join(", ")}`)
 if (AWARDS.some((e) => e.id === id)) stop(`${id} is already recorded. To redo it, delete its entry in src/awards.data.js first.`)
 try { process.loadEnvFile() } catch { /* the variables may be set already */ }
 const { VITE_FIREBASE_PROJECT_ID: project, VITE_FIREBASE_API_KEY: key, FIRESTORE_EMULATOR_HOST: emu } = process.env
