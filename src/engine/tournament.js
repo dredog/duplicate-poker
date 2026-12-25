@@ -9,8 +9,8 @@ import { lineup, seatPeople } from "./draw.js"
 import { against, mergeRead, PRACTICE, practiceField, practicePlan } from "./exploit.js"
 import { emptyStats, countHand } from "./stats.js"
 import { emptyCoach, countSpots, readOf } from "./coach.js"
-import { crossImps, sharedPlaces, byScore, mainScore, impsOf, IMPS, MISSED_IMPS } from "./imps.js"
-export { BOTS, IMPS }
+import { crossImps, sharedPlaces, byScore, mainScore, impsOf, winOf, withPoints, IMPS, WIN_BONUS, MISSED_IMPS } from "./imps.js"
+export { BOTS, IMPS, WIN_BONUS }
 
 // Chips. New events carry bb: 2 for blinds of 1 and 2, with 200 chips as a full 100 bb stack. Events without
 // it were played with 5 and 10, and keep them so that their hands and results stay the same.
@@ -41,7 +41,7 @@ export const LATE = { lastOrbit: 2, missedPct: 0.4 }
 // Late entry closes before the first cut, however short the stage is.
 export const lateUntil = (F) => Math.min(LATE.lastOrbit, F.stages.length > 1 ? F.stages[0].orbits - 1 : Infinity)
 
-// t: { id, seed, format, stack, bb, bots, imps }. `imps` is the IMP scale and whether IMPs decide places, see imps.js. `bots` is the bot version, see profiles.js.  Every seat starts as a bot; people take seats over.
+// t: { id, seed, format, stack, bb, bots, imps, win }. `imps` is the IMP scale and whether IMPs decide places, and `win` what beating a player adds, see imps.js. `bots` is the bot version, see profiles.js.  Every seat starts as a bot; people take seats over.
 export function botField(t) {
   const n = formatOf(t).size, r = rngFrom("field|" + t.seed), names = shuffle(BOT_NAMES.slice(), r)
   if (t.format === "practice") return practiceField(names)
@@ -99,11 +99,11 @@ export function runTable(spec, acts, startAuto) {
   return { st, auto, outs, done: true }
 }
 
-export function scoreSeat(chips, bb, scale = IMPS) { // one seat, one entry per table
+export function scoreSeat(chips, bb, scale = IMPS, win = 0) { // one seat, one entry per table
   return chips.map((c, i) => {
     const others = chips.filter((_, j) => j !== i)
     const beat = others.filter((o) => c > o).length, tied = others.filter((o) => c === o).length
-    return { beat, tied, of: others.length, pct: (beat + tied / 2) / others.length, diff: (c - others.reduce((a, b) => a + b, 0) / others.length) / bb, imps: crossImps(c, others, bb, scale) }
+    return withPoints({ beat, tied, of: others.length, pct: (beat + tied / 2) / others.length, diff: (c - others.reduce((a, b) => a + b, 0) / others.length) / bb, imps: crossImps(c, others, bb, scale) }, win)
   })
 }
 
@@ -187,12 +187,13 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
       // Score each seat across the tables.
       cur.score = {}
       plan.forEach((row, s) => {
-        const chips = runs.map((r) => r.st.chips[s]), sc = scoreSeat(chips, bbOf(t), impsOf(t))
+        const chips = runs.map((r) => r.st.chips[s]), sc = scoreSeat(chips, bbOf(t), impsOf(t), winOf(t))
         row.forEach((id, k) => {
           const p = players[id], missed = p.human && p.from > g
-          const x = { ...sc[k], seat: s, table: k, chips: chips[k], missed }
-          if (missed) { x.pct = LATE.missedPct; x.diff = 0; x.imps = MISSED_IMPS }
+          let x = { ...sc[k], seat: s, table: k, chips: chips[k], missed }
+          if (missed) { x.pct = LATE.missedPct; x.diff = 0; x.imps = MISSED_IMPS; x = withPoints(x, winOf(t)) }
           cur.score[id] = x; p.pct.push(x.pct); p.diff += x.diff; p.imps += x.imps; p.impOrbits.push(x.imps)
+          if (x.pts != null) { p.pts = (p.pts || 0) + x.pts; p.par = (p.par || 0) + x.par; p.ptOrbits = [...(p.ptOrbits || []), x.pts] }
         })
       })
       if (now) {
@@ -215,7 +216,7 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
   return { done: true, players, orbits, g, standings: final, stage: F.stages.length - 1, auto, read: now && readOf(...mergeRead(t.known, ...now)), session: now }
 }
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0)
-const row = (p, place) => ({ id: p.id, name: p.name, human: p.human, pid: p.pid, type: p.type, pct: avg(p.pct), diff: p.diff, imps: p.imps, impPlace: p.out ? p.out.impPlace : 0, pctPlace: p.out ? p.out.pctPlace : 0, main: p.main, n: p.pct.length, last: p.pct[p.pct.length - 1], place, out: p.out })
+const row = (p, place) => ({ id: p.id, name: p.name, human: p.human, pid: p.pid, type: p.type, pct: avg(p.pct), diff: p.diff, imps: p.imps, pts: p.pts, par: p.par, impPlace: p.out ? p.out.impPlace : 0, pctPlace: p.out ? p.out.pctPlace : 0, main: p.main, n: p.pct.length, last: p.pct[p.pct.length - 1], place, out: p.out })
 // The whole field, also while a later stage is played: those still in, then everyone who missed a cut.
 export const wholeField = (r) => (r.done ? r.standings : [...r.standings, ...r.players.filter((p) => p.out).sort((a, b) => a.out.place - b.out.place).map((p) => row(p, p.out.place))])
 // The whole field as it stood after the first `n` orbits: everyone ranked then, and below them anyone cut before that.

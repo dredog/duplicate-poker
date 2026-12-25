@@ -14,7 +14,7 @@ import { LookBack } from "./Hands.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
 import { Swings } from "./Coach.jsx"
 import { Plans, PracticeEnd } from "./Practice.jsx"
-import { Page, Back, playDing, playChips, signed, tone, ord, pct, mpNum, impText, useNow, onImps } from "./bits.jsx"
+import { Page, Back, playDing, playChips, signed, tone, ord, pct, mpNum, impText, useNow, onImps, leadText, leadTone } from "./bits.jsx"
 
 const CLOCK = 30, GRACE = 75, BREAK = 25     // seconds
 const findTable = (orb, me) => orb.tables.findIndex((x) => x.spec.seats.some((s) => s.id === me))
@@ -186,13 +186,14 @@ function Waiting({ res, me, live }) {
 
 function Final({ res, slots, me, t, F, onExit }) {
   const my = res.standings.find((r) => r.id === me), coach = useMemo(() => playerCoach(res, me), [res, me]), awards = useMemo(() => eventAwards(t, slots, res).rows, [t, slots, res]), won = awards.find((a) => a.id === me), most = maxMps(F)
+  const parOf = (i) => (res.players[me].ptOrbits ? res.orbits[i].score[me].par : 0)
   const stats = useMemo(() => eventStats(res), [res])
   return <Page wide onBack={onExit} back="Back to the lobby">
     <div className="over">{t.name || F.name} · Final result</div>
     <h2>{my ? (my.place === 1 ? "You won the tournament" : `You finished ${ord(my.place)} of ${F.size}`) : `${res.standings[0].name} won`}</h2>
-    {my && (onImps(my) ? <><div className="big"><b className={tone(my.imps)}>{impText(my.imps)}</b><span>in total over {my.n} orbits. 0 is an average score.</span><p className="imp-line">{pct(my.pct)} of the possible matchpoints, {ord(my.pctPlace)} by matchpoints</p></div>
-      <h3>Your IMPs in each orbit</h3>
-      <div className="strip">{res.players[me].impOrbits.map((x, i) => <span key={i} title={`Orbit ${i + 1}: ${impText(x)}`}><i style={{ height: 28 + Math.max(-22, Math.min(22, x * 2)) }} className={tone(x)} /><small>{signed(x, res.players[me].impOrbits.length > 8 ? 0 : 1)}</small></span>)}</div></>
+    {my && (onImps(my) ? <><div className="big"><b className={leadTone(my)}>{leadText(my)}</b><span>in total over {my.n} orbits{my.pts != null && `, ${impText(my.imps)} and ${+(my.pts - my.imps).toFixed(1)} for matchpoints`}. {my.par ? signed(my.par, 1).replace(".0", "") : 0} is an average score.</span><p className="imp-line">{pct(my.pct)} of the possible matchpoints, {ord(my.pctPlace)} by matchpoints</p></div>
+      <h3>Your {my.pts != null ? "points" : "IMPs"} in each orbit</h3>
+      <div className="strip">{(res.players[me].ptOrbits || res.players[me].impOrbits).map((x, i) => <span key={i}><i style={{ height: 28 + Math.max(-22, Math.min(22, (x - parOf(i)) * 2)) }} className={tone(Math.round((x - parOf(i)) * 1e9))} /><small>{signed(x, res.players[me].impOrbits.length > 8 ? 0 : 1)}</small></span>)}</div></>
       : <>
       <div className="big"><b>{pct(my.pct)}</b><span>overall score: your share of the possible matchpoints (MP), averaged over {my.n} orbits. 50% is an average score.</span><p className={"imp-line " + tone(my.imps)}>{impText(my.imps)}, {ord(my.impPlace)} by IMPs</p></div>
       <h3>Your MP in each orbit</h3>

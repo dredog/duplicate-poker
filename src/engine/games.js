@@ -6,7 +6,7 @@ import { createOrbit, startHand, act } from "./orbit.js"
 import { drawTypes, BOT_NAMES, BOTS } from "./profiles.js"
 import { countHand, emptyStats, userKey } from "./stats.js"
 import { countBoard, emptyCoach } from "./coach.js"
-import { sharedPlaces, byScore, mainScore, impsOf, IMPS } from "./imps.js"
+import { sharedPlaces, byScore, mainScore, impsOf, winOf, IMPS, WIN_BONUS } from "./imps.js"
 import { scoreSeat, blinds, bbOf, BB } from "./tournament.js"
 
 export const GAME = "game", GAME_SEATS = 6, MIN_DEALS = 6, MAX_DEALS = 120
@@ -18,7 +18,7 @@ export const isGame = (t) => !!t && t.format === GAME && Array.isArray(t.opponen
 // The bots and their version are stored with the game so that everyone meets the same ones, whatever changes later.
 export function makeGame({ seed, ...rest }) {
   const r = rngFrom("game|" + seed), names = shuffle(BOT_NAMES.slice(), r), types = drawTypes(GAME_SEATS - 1, r, BOTS)
-  return { ...rest, seed, format: GAME, bots: BOTS, bb: BB, imps: IMPS, opponents: types.map((type, i) => ({ name: names[i], type })) }
+  return { ...rest, seed, format: GAME, bots: BOTS, bb: BB, imps: IMPS, win: WIN_BONUS, opponents: types.map((type, i) => ({ name: names[i], type })) }
 }
 export const orbitCount = (t) => Math.ceil(t.deals / GAME_SEATS)
 // The last orbit is shorter when the deals don't divide evenly.
@@ -57,12 +57,12 @@ export function scoreGame(t, slots, logs, cache = {}) {
   })
   for (let o = 0; o < N; o++) {
     const who = players.filter((p) => p.ended > o); if (who.length < 2) continue
-    scoreSeat(who.map((p) => p.runs[o].chips[mySeatIn(p.runs[o])]), bbOf(t), impsOf(t)).forEach((s, i) => { who[i].scores[o] = s })
+    scoreSeat(who.map((p) => p.runs[o].chips[mySeatIn(p.runs[o])]), bbOf(t), impsOf(t), winOf(t)).forEach((s, i) => { who[i].scores[o] = s })
   }
   // For matchpoints an orbit counts in proportion to its deals, so a short last orbit counts for less. IMPs add up.
   for (const p of players) {
     let sum = 0, w = 0
-    p.scores.forEach((s, o) => { if (s) { const d = dealsInOrbit(t, o); sum += s.pct * d; w += d; p.diff += s.diff; p.imps += s.imps } })
+    p.scores.forEach((s, o) => { if (s) { const d = dealsInOrbit(t, o); sum += s.pct * d; w += d; p.diff += s.diff; p.imps += s.imps; if (s.pts != null) { p.pts = (p.pts || 0) + s.pts; p.par = (p.par || 0) + s.par } } })
     if (w) p.pct = sum / w
   }
   const finished = players.filter((p) => p.done).sort((a, b) => byScore(main)(a, b) || a.at - b.at)

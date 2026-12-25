@@ -2,8 +2,8 @@
 // Official tournaments award masterpoints. Add level: "special" to a line to double them.
 // Give a new line the current BOTS number from src/engine/profiles.js as `bots`, and never change it on a line people have signed up for.
 // Keep past ones listed until their masterpoints are recorded (npm run award).
-// New ones need stack: 200, bb: 2, imps: 2. A line without bb plays with blinds of 5 and 10, and one without imps
-// is scored on the first IMP scale. Don't add either to an event that has been played.
+// New ones need stack: 200, bb: 2, imps: 2, win: 1. A line without bb plays with blinds of 5 and 10, and one without imps
+// is scored on the first IMP scale. Without win, matchpoints add nothing to the IMPs. Don't add any of them to an event that has been played.
 // 10 PM Eastern on Dec 24, 2026 is 03:00 UTC on Dec 25.
 // Changes to tournaments that are already saved, since a saved one can't be edited. A new format needs a rev, so that
 // actions from a page still on the old format aren't mixed in.
@@ -16,7 +16,7 @@ export const SCHEDULED = [
 // The daily tournament, at 10 PM Eastern. It runs only if somebody signs up, and closes if nobody has half an hour after the start.
 // To change it, add a line that starts on a later day. A line that has been played must stay as it is.
 const DAILY = [
-  { from: "2026-12-25", name: "Daily 10 PM Duplicate", format: "open", rev: "d", stack: 200, bb: 2, imps: 2, bots: 5 },
+  { from: "2026-12-25", name: "Daily 10 PM Duplicate", format: "open", rev: "d", stack: 200, bb: 2, imps: 2, win: 1, bots: 5 },
 ]
 const DAY = 864e5, HOUR = 36e5, dayOf = (ms) => new Date(ms).toISOString().slice(0, 10)
 const eastern = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" })
