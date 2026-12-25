@@ -13,7 +13,8 @@
     "baseline": "node scripts/make-baseline.mjs",
     "types": "node test/types.mjs",
     "award": "node scripts/award.mjs",
-    "movements": "node scripts/make-movements.mjs"
+    "movements": "node scripts/make-movements.mjs",
+    "rate-bots": "node scripts/make-bot-ratings.mjs"
   },
   "dependencies": {
     "firebase": "^11.0.0",

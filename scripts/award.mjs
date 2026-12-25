@@ -1,17 +1,21 @@
-// Records the masterpoints of a finished official tournament in src/awards.data.js:  npm run award -- <tournament id>
+// Records a finished official tournament: its masterpoints in src/awards.data.js and its places, for the ratings, in src/ratings.data.js:  npm run award -- <tournament id>
 // The database can be written to by any page, so the result is worked out again from the saved actions and must
 // agree with the result saved when the tournament ended. Look the list over before committing it.
 import fs from "node:fs"
 import { official } from "../src/schedule.js"
 import { AWARDS } from "../src/awards.data.js"
+import { RATED } from "../src/ratings.data.js"
 import { compute } from "../src/engine/tournament.js"
+import { userKey } from "../src/engine/stats.js"
 import { savedResult } from "../src/engine/result.js"
 import { eventAwards } from "../src/engine/masterpoints.js"
+import { ratedEvent, ratings } from "../src/engine/ratings.js"
 
 const stop = (why) => { console.error(why); process.exit(1) }
 const id = process.argv[2], listed = official(), found = listed.find((x) => x.id === id)
 if (!found) stop(`Usage: npm run award -- <tournament id>. The latest official tournaments: ${listed.slice(-8).map((x) => x.id).join(", ")}`)
-if (AWARDS.some((e) => e.id === id)) stop(`${id} is already recorded. To redo it, delete its entry in src/awards.data.js first.`)
+const awarded = AWARDS.some((e) => e.id === id), placed = RATED.some((e) => e.id === id)
+if (awarded && placed) stop(`${id} is already recorded. To redo it, delete its entries in src/awards.data.js and src/ratings.data.js first.`)
 try { process.loadEnvFile() } catch { /* the variables may be set already */ }
 const { VITE_FIREBASE_PROJECT_ID: project, VITE_FIREBASE_API_KEY: key, FIRESTORE_EMULATOR_HOST: emu } = process.env
 if (!project || !key) stop("Set VITE_FIREBASE_PROJECT_ID and VITE_FIREBASE_API_KEY, for example in .env.")
@@ -37,13 +41,19 @@ if (kept && order(kept.rows) !== order(res.standings)) stop("The saved result an
 if (!kept) console.log("Note: no result was saved when it ended, so there was nothing to compare with.")
 
 const { people, rows } = eventAwards(t, slots, res)
-for (const r of rows) {
+const rated = ratedEvent(t, slots, res), uidOf = Object.fromEntries(Object.values(slots).map((s) => [userKey(s.name), s.uid]))
+for (const r of [...rows, ...rated.rows.filter((x) => x.user).map((x) => ({ ...x, uid: uidOf[x.user] }))]) {
   const owner = await read(`names/${encodeURIComponent(r.user)}`)
   if (fields(owner?.fields).uid !== r.uid) stop(`${r.name} (place ${r.place}) played under a username their account doesn't own. Nothing was recorded.`)
 }
 const entry = { id, name: t.name, at: t.startAt, of: res.standings.length, people, rows: rows.map(({ user, name, place, mp }) => ({ user, name, place, mp })) }
-const file = new URL("../src/awards.data.js", import.meta.url), head = fs.readFileSync(file, "utf8").split("export const")[0]
-fs.writeFileSync(file, head + "export const AWARDS = [\n" + [...AWARDS, entry].map((e) => "  " + JSON.stringify(e) + ",\n").join("") + "]\n")
+const save = (path, name, list) => {
+  const file = new URL(path, import.meta.url), head = fs.readFileSync(file, "utf8").split("export const")[0]
+  fs.writeFileSync(file, head + `export const ${name} = [\n` + list.map((e) => "  " + JSON.stringify(e) + ",\n").join("") + "]\n")
+}
+if (!awarded) save("../src/awards.data.js", "AWARDS", [...AWARDS, entry])
+if (!placed) save("../src/ratings.data.js", "RATED", [...RATED, rated])
 console.log(`${t.name}: ${people} of ${entry.of} players weren't bots.`)
 for (const r of rows) console.log(`  ${r.place}. ${r.name}  ${r.mp.toFixed(2)}`)
 if (!rows.length) console.log("  Nobody with an account finished in a paid place.")
+for (const p of ratings([...RATED.filter((e) => e.id !== id), rated])) { const x = p.log.find((l) => l.id === id); if (x) console.log(`  ${p.name}: rating ${Math.round(x.from)} to ${Math.round(x.to)}`) }
