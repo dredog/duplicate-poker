@@ -14,7 +14,7 @@ your stack is compared with the players who sat in your seat, with your cards, a
 
 - Changing the format of a listed tournament? Give its line in `src/schedule.js` a new `rev`, so moves from pages opened earlier are kept apart.
 - Every table in a stage has the same number of players. The size changes only between stages.
-- Stacks reset every orbit and carry from board to board inside it. Blinds are 5 and 10, plus a 10 big blind ante.
+- Stacks reset every orbit and carry from board to board inside it. Blinds are 1 and 2, plus a 2 big blind ante, and a full stack is 200. Events saved without a `bb` field were played with 5, 10 and 1,000 and keep those chips.
 - **Matchpoints (MP)** are what an orbit earns: 1 for each player in your seat you beat, ½ for each tie. Every orbit result is shown in MP.
 - **Overall score** is a percentage: your share of the possible MP in each orbit, averaged over all orbits, earlier stages included, so every orbit counts the same. Ties go to "vs field", your big blinds won against the average of the others in your seat.
 - **IMPs** are a second score, shown beside matchpoints with the place they would give. They never decide places, cuts or masterpoints. Each comparison in your seat becomes 0 to 16 International Match Points (2 bb is 1, 100 bb is 13, 150 bb is 16), the average is your orbit score, and orbits add up. The scale is in `src/engine/imps.js`.
@@ -46,10 +46,10 @@ Each tournament's counts are saved as played, not worked out again later, becaus
 
 ## Masterpoints
 
-Official tournaments (`src/schedule.js`) award masterpoints to players with an account. The rules are in `src/engine/masterpoints.js` and follow the American Contract Bridge League's club games.
+Official tournaments (`src/schedule.js`) award masterpoints to players with an account. The rules are in `src/engine/masterpoints.js` and the ranks are the American Contract Bridge League's.
 
-- First place earns 0.20 for every four players, up to 2.50. Places two to five earn 70%, 50%, 35% and 20% of that, and lower places earn first place divided by their place. The top 40% of the field are paid. `level: "special"` doubles an event.
-- A bot, or a player without an account, counts as a quarter of a player when the field is sized. Bots keep their places and earn nothing.
+- First place earns 1 for every person who plays. Each place down to 4th earns 70% of the place above it, and each one after that 85%. The top 40% of the field, bots included, are paid. `level: "special"` doubles an event.
+- Bots add nothing to the value; they keep their places and earn nothing. People without an account add to the value but can't earn any.
 - An account must play at least half of its orbits itself, and counts once however many seats it took.
 - **After each official tournament** run `npm run award -- <tournament id>` and commit `src/awards.data.js`. It works the result out again, compares it with the saved one and checks who owns each username.
 - Totals come from that file only. Pages can write to the database, so nothing there is added to a total. Until a tournament is recorded, its awards show as waiting to be confirmed.

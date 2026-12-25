@@ -1,3 +1,4 @@
+import { bbOf } from "../engine/tournament.js"
 import { seatName } from "../engine/orbit.js"
 import { typeName } from "../engine/profiles.js"
 import { MiniCards, signed, pct, mpText, tone, ord, impText } from "./bits.jsx"
@@ -20,7 +21,7 @@ export default function Score({ orb, me, t, format, next, nextLabel, left, revea
       const s = orb.score[r.id]
       return <li key={r.id} className={r.id === me ? "me" : ""}>
         <span>{r.id === me ? "You" : r.name}<small>Table {r.k + 1}{reveal && !r.type.human ? " · " + typeName(r.type.type) : ""}</small></span>
-        <span className="chips">{r.chips.toLocaleString("en-US")}<small className={tone(r.chips - t.stack)}>{signed((r.chips - t.stack) / 10, 1)} bb</small></span>
+        <span className="chips">{r.chips.toLocaleString("en-US")}<small className={tone(r.chips - t.stack)}>{signed((r.chips - t.stack) / bbOf(t), 1)} bb</small></span>
         <span className={"res " + tone(s.pct - .5)}>{mpText(s)}<small>{impText(s.imps)}</small></span></li>
     })}</ul>
     <h3>Board by board, in chips</h3>

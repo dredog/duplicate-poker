@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { evaluate, rngFrom, shuffle, newDeck, handName, deal } from "../src/engine/cards.js"
 import { createOrbit, startHand, act, legal } from "../src/engine/orbit.js"
 import { decide, drawOuts, handPct } from "../src/engine/bots.js"
-import { compute, cutsIn, wholeField, FORMATS, runTable, boardsIn, actKey, openSeats, LATE } from "../src/engine/tournament.js"
+import { compute, scoreSeat, cutsIn, wholeField, FORMATS, runTable, boardsIn, actKey, openSeats, LATE } from "../src/engine/tournament.js"
 import { TYPES, STANDIN, BOTS, typeName, drawTypes } from "../src/engine/profiles.js"
 import { CHARTS2, hands } from "../src/engine/charts.tournament.js"
 import { createHash } from "node:crypto"
@@ -160,4 +160,15 @@ test("moves and results from before a format change are left out", () => {
   const w = compute(t, slots, {}).current.tables.find((x) => x.run.waiting), old = w.key.slice(1); assert.equal(w.key[0], "n")
   assert.equal(compute(t, slots, { [old]: { [w.run.waiting.key]: "f" } }).current.tables.find((x) => x.run.waiting).run.waiting.key, w.run.waiting.key)
   assert.equal(savedResult({ result: { final: "{}" } }, t), null); assert.ok(savedResult({ nresult: { final: "{}" } }, t))
+})
+test("new events play 1 and 2 with 200 chips, and events saved without bb keep 5 and 10", () => {
+  const t = { id: "b", seed: "chips", format: "standard", bots: 2 }
+  const now = compute({ ...t, stack: 200, bb: 2 }, {}, {}), old = compute({ ...t, stack: 1000 }, {}, {})
+  const spec = (r) => { const { sb, bb, ante, stack } = r.orbits[0].tables[0].run.st.spec; return [sb, bb, ante, stack] }
+  assert.deepEqual(spec(now), [1, 2, 2, 200]); assert.deepEqual(spec(old), [5, 10, 10, 1000])
+  for (const [r, stack] of [[now, 200], [old, 1000]]) for (const o of r.orbits) for (const x of o.tables) {
+    assert.equal(x.run.st.chips.reduce((a, b) => a + b, 0), stack * o.S.seats); assert.ok(x.run.st.chips.every(Number.isInteger))
+  }
+  // Scores against the field are in big blinds, so both sizes of chips give the same kind of numbers.
+  assert.deepEqual(scoreSeat([236, 264, 174], 2), scoreSeat([1180, 1320, 870], 10))
 })

@@ -8,7 +8,11 @@ import { drawTypes, BOT_NAMES, BOTS, STANDIN } from "./profiles.js"
 import { crossImps, impPlaces, MISSED_IMPS } from "./imps.js"
 export { BOTS }
 
-export const SB = 5, BB = 10, ANTE = 10
+// Chips. New events carry bb: 2 for blinds of 1 and 2, with 200 chips as a full 100 bb stack. Events without
+// it were played with 5 and 10, and keep them so that their hands and results stay the same.
+export const BB = 2, STACKS = [40, 60, 100].map((n) => n * BB), FULL = 100 * BB
+export const bbOf = (t) => t.bb || 10
+export const blinds = (t) => ({ sb: bbOf(t) / 2, bb: bbOf(t), ante: bbOf(t) })
 export const FORMATS = {
   standard: { name: "Standard", size: 18, stages: [{ tables: 3, seats: 6, orbits: 6 }, { tables: 2, seats: 5, orbits: 6 }] },
   open: { name: "No cut", size: 18, stages: [{ tables: 3, seats: 6, orbits: 12 }] },
@@ -25,7 +29,7 @@ export const maxMps = (f) => f.stages.flatMap((s) => Array(s.orbits).fill(s.tabl
 // Late entry: a newcomer takes over a bot's seat at the next orbit break. Change the two numbers to change the rule.
 export const LATE = { lastOrbit: 2, missedPct: 0.4 }
 
-// t: { id, seed, format, stack, bots }. `bots` is the bot version, see profiles.js.  Every seat starts as a bot; people take seats over.
+// t: { id, seed, format, stack, bb, bots }. `bots` is the bot version, see profiles.js.  Every seat starts as a bot; people take seats over.
 export function botField(t) {
   const n = FORMATS[t.format].size, r = rngFrom("field|" + t.seed), names = shuffle(BOT_NAMES.slice(), r), types = drawTypes(n, r, t.bots || 1)
   return Array.from({ length: n }, (_, i) => ({ name: names[i % names.length], type: types[i] }))
@@ -69,11 +73,11 @@ export function runTable(spec, acts, startAuto) {
   return { st, auto, outs, done: true }
 }
 
-export function scoreSeat(chips) { // one seat, one entry per table
+export function scoreSeat(chips, bb) { // one seat, one entry per table
   return chips.map((c, i) => {
     const others = chips.filter((_, j) => j !== i)
     const beat = others.filter((o) => c > o).length, tied = others.filter((o) => c === o).length
-    return { beat, tied, of: others.length, pct: (beat + tied / 2) / others.length, diff: (c - others.reduce((a, b) => a + b, 0) / others.length) / BB, imps: crossImps(c, others, BB) }
+    return { beat, tied, of: others.length, pct: (beat + tied / 2) / others.length, diff: (c - others.reduce((a, b) => a + b, 0) / others.length) / bb, imps: crossImps(c, others, bb) }
   })
 }
 
@@ -97,7 +101,7 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
       const tables = [], runs = []
       for (let k = 0; k < S.tables; k++) {
         const seats = plan.map((row) => { const p = players[row[k]], human = p.human && p.from <= g; return { id: p.id, name: human ? p.name : p.bot.name, type: p.type, human } })
-        const spec = { key: `${t.seed}|${g}`, seats, stack: t.stack || 1000, sb: SB, bb: BB, ante: ANTE, hands: S.seats, bots: t.bots || 1 }
+        const spec = { key: `${t.seed}|${g}`, seats, stack: t.stack || 1000, ...blinds(t), hands: S.seats, bots: t.bots || 1 }
         const acts = logs[tableKey(g, k, t.rev)] || {}
         const sig = seats.map((s) => s.id + (s.human ? (auto[s.id] ? "a" : "h") : "b")).join() + (seats.some((s) => s.human && !auto[s.id]) ? JSON.stringify(acts) : "")
         const ck = tableKey(g, k); let hit = cache[ck]
@@ -109,7 +113,7 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
       // Score each seat across the tables.
       cur.score = {}
       plan.forEach((row, s) => {
-        const chips = runs.map((r) => r.st.chips[s]), sc = scoreSeat(chips)
+        const chips = runs.map((r) => r.st.chips[s]), sc = scoreSeat(chips, bbOf(t))
         row.forEach((id, k) => {
           const p = players[id], missed = p.human && p.from > g
           const x = { ...sc[k], seat: s, table: k, chips: chips[k], missed }
