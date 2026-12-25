@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createOrbit, startHand, act } from "../engine/orbit.js"
 import { compute, wholeField, runTable, isBot, botAct, applyLogged, actKey, maxMps, FORMATS } from "../engine/tournament.js"
 import { saveResult } from "../engine/result.js"
-import { statRecord } from "../engine/stats.js"
+import { statRecord, eventStats } from "../engine/stats.js"
 import { saveStats } from "../store/stats.js"
 import { AWARDS } from "../awards.data.js"
 import { eventAwards } from "../engine/masterpoints.js"
+import Rank, { StyleNote } from "./Rank.jsx"
 import Table, { BetControls } from "./Table.jsx"
 import Score from "./Score.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
@@ -139,7 +140,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   const over = st.phase === "handOver", h = st.last
   return <div className="play">{bar}
     <div className="info"><span>{F.stages.length > 1 && `Stage ${orb.stage + 1} · `}Orbit {orb.orbit + 1}/{S.orbits} · Board {st.hand + 1}/{S.seats}</span><span>Table {k + 1}</span>
-      <span>This orbit <b className={tone(net)}>{signed(net)}</b></span>{prev && <span>{ord(prev.place)} · {pct(prev.pct)}</span>}</div>
+      <span>This orbit <b className={tone(net)}>{signed(net)}</b></span>{prev && <Rank res={res} g={g} stage={orb.stage} F={F} me={me} mine={prev} reveal={reveal} turn={mineNow} left={left} />}</div>
     {lostBar}{awayBar}{err && <div className="banner bad" role="alert">{err}</div>}
     <Table st={st} me={mySeat} auto={R.auto} reveal={reveal} />
     <div className="dock">
@@ -163,6 +164,7 @@ function Waiting({ res, me }) {
 
 function Final({ res, slots, me, t, F, onExit }) {
   const my = res.standings.find((r) => r.id === me), awards = useMemo(() => eventAwards(t, slots, res).rows, [t, slots, res]), won = awards.find((a) => a.id === me), most = maxMps(F)
+  const stats = useMemo(() => eventStats(res), [res])
   return <Page wide onBack={onExit} back="Back to the lobby">
     <div className="over">{t.name || F.name} · Final result</div>
     <h2>{my ? (my.place === 1 ? "You won the tournament" : `You finished ${ord(my.place)} of ${F.size}`) : `${res.standings[0].name} won`}</h2>
@@ -172,6 +174,7 @@ function Final({ res, slots, me, t, F, onExit }) {
     {my && <p className="note">The most possible is {F.stages.length > 1 ? F.stages.slice(0, res.orbits[my.n - 1].stage + 1).map((s, i) => `${s.tables - 1} in each orbit of stage ${i + 1}`).join(" and ") : `${F.stages[0].tables - 1} in each orbit`}.</p>}
     {won && <div className="where in">You earned <b>{won.mp.toFixed(2)} masterpoints</b>.{AWARDS.some((e) => e.id === t.id) ? "" : " They join your total once the result has been checked."}</div>}
     {t.official && my && !slots[me]?.uid && <p className="note">Masterpoints go to players with an account. Sign in before you take a seat next time to earn them.</p>}
-    <Standings rows={res.standings} me={me} awards={awards} reveal cuts={cutLines(F, 0, true)} caption={F.stages.length > 1 ? "Players below a cut line keep the place they had when they missed it." : undefined} />
+    <Standings rows={res.standings} me={me} awards={awards} stats={stats} reveal cuts={cutLines(F, 0, true)} caption={F.stages.length > 1 ? "Players below a cut line keep the place they had when they missed it." : undefined} />
+    <StyleNote />
   </Page>
 }
