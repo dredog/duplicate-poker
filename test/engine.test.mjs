@@ -191,3 +191,9 @@ test("new events play 1 and 2 with 200 chips, and events saved without bb keep 5
   // Scores against the field are in big blinds, so both sizes of chips give the same kind of numbers.
   assert.deepEqual(scoreSeat([236, 264, 174], 2), scoreSeat([1180, 1320, 870], 10))
 })
+test("a short tournament plays 22 boards and closes late entry before the cut", async () => {
+  const { lateUntil } = await import("../src/engine/tournament.js"), F = FORMATS.short
+  assert.equal(boardsIn(F), 22); assert.equal(cutsIn(F)[0].at, 10); assert.equal(lateUntil(F), 1); assert.equal(lateUntil(FORMATS.standard), 2); assert.equal(lateUntil(FORMATS.open), 2)
+  const r = compute({ id: "s", seed: "short", format: "short", stack: 200, bb: 2, bots: 2, rev: "s" }, {}, {})
+  assert.ok(r.done); assert.equal(r.orbits.length, 4); assert.equal(r.standings.length, 18)
+})

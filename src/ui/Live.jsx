@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { compute, wholeField, openSeats, botField, FORMATS, LATE, BOTS, boardsIn, showsTypes } from "../engine/tournament.js"
+import { compute, wholeField, openSeats, botField, FORMATS, LATE, lateUntil, BOTS, boardsIn, showsTypes } from "../engine/tournament.js"
 import { seatOf } from "../store/index.js"
 import { useFreshPage } from "../store/fresh.js"
 import { eventAwards, scale } from "../engine/masterpoints.js"
@@ -30,7 +30,7 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
   useFreshPage(store.kind === "firebase" && !begun)
   const res = useMemo(() => (data && begun ? compute(t, data.slots, data.logs, cache.current) : null), [t, data, begun])
   const any = !!data && Object.values(data.logs).some((l) => Object.keys(l).length), g = res ? res.g : 0
-  const canLate = !res || (!res.done && (!any || g < LATE.lastOrbit)), full = people.length >= F.size
+  const canLate = !res || (!res.done && (!any || g < lateUntil(F))), full = people.length >= F.size
   const enter = async () => {
     setBusy(true); setErr(""); setTaken(false)
     try {
@@ -53,7 +53,7 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
     {mine != null ? <div className="where in"><b>You're in.</b> Keep this page open, or come back before the start. Play begins by itself.</div>
       : store.readOnly ? <p className="note">You can watch here. To play, ask the owner to invite you as an Editor.</p>
         : <><button className="b green full" disabled={busy || full} onClick={enter}>{busy ? "Saving your seat…" : begun && any ? "Enter late" : "Take a seat"}</button>
-          <p className="note">{begun && any ? `You take over a bot's seat from orbit ${g + 2} and score ${pct(LATE.missedPct, 0)} of the possible matchpoints for ${g ? `each of the ${g + 1} orbits` : "the orbit"} you missed.` : `Can't make the start? You can join until orbit ${LATE.lastOrbit} is over.`}</p></>}
+          <p className="note">{begun && any ? `You take over a bot's seat from orbit ${g + 2} and score ${pct(LATE.missedPct, 0)} of the possible matchpoints for ${g ? `each of the ${g + 1} orbits` : "the orbit"} you missed.` : `Can't make the start? You can join until orbit ${lateUntil(F)} is over.`}</p></>}
     {err && <p className="bad" role="alert">{err}</p>}
     {taken && <p className="bad" role="alert">{who.name} belongs to an account. If it's yours, <button className="link inline" onClick={onAccount}>sign in</button>. Otherwise go back and pick another username.</p>}
     <h3>{people.length} {people.length === 1 ? "player" : "players"} signed up. Bots fill the other {F.size - people.length} seats.</h3>
