@@ -151,6 +151,11 @@ const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0)
 const row = (p, place) => ({ id: p.id, name: p.name, human: p.human, pid: p.pid, type: p.type, pct: avg(p.pct), diff: p.diff, imps: p.imps, impPlace: p.out ? p.out.impPlace : 0, n: p.pct.length, last: p.pct[p.pct.length - 1], place, out: p.out })
 // The whole field, also while a later stage is played: those still in, then everyone who missed a cut.
 export const wholeField = (r) => (r.done ? r.standings : [...r.standings, ...r.players.filter((p) => p.out).sort((a, b) => a.out.place - b.out.place).map((p) => row(p, p.out.place))])
+// The whole field as it stood after the first `n` orbits: everyone ranked then, and below them anyone cut before that.
+export function fieldAfter(r, n) {
+  const rows = r.orbits[n - 1].standings, ranked = new Set(rows.map((x) => x.id))
+  return [...rows, ...r.players.filter((p) => p.out && !ranked.has(p.id)).sort((a, b) => a.out.place - b.out.place).map((p) => row(p, p.out.place))]
+}
 // Highest average matchpoint score first. Ties go to the better total against the field in big blinds. IMPs get their own places.
 export function rank(players, field) {
   const rs = field.map((id) => row(players[id], 0)).sort((a, b) => Math.round((b.pct - a.pct) * 1e9) || b.diff - a.diff || a.id - b.id)

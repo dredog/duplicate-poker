@@ -1,8 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createOrbit, act } from "../src/engine/orbit.js"
-import { runTable, compute, openSeats } from "../src/engine/tournament.js"
-import { countHand, emptyStats, addStats, statValue, statRecord, playerStats, userKey, isNewer, playerType, TAG_HANDS } from "../src/engine/stats.js"
+import { runTable, compute, openSeats, fieldAfter, wholeField } from "../src/engine/tournament.js"
+import { countHand, emptyStats, addStats, statValue, statRecord, playerStats, eventStats, userKey, isNewer, playerType, TAG_HANDS } from "../src/engine/stats.js"
 
 // Six seats, button in seat 0, so seat 1 is SB, 2 is BB, 3 acts first, 5 is CO.
 const spec = (key = "k", human) => ({ key, seats: Array.from({ length: 6 }, (_, id) => ({ id, name: "P" + id, type: "balanced", human: id === human })), stack: 1000, sb: 5, bb: 10, ante: 10, hands: 6 })
@@ -61,6 +61,13 @@ test("a whole tournament adds up, for people only and only from when they joined
   assert.ok(ann.pfr[0] === 0 && ann.vpip[1] <= ann.hands && statValue(ann, "vpip") > .4)
   assert.equal(playerStats(res, openSeats(t, slots)[0]).hands, 0) // a bot
   assert.ok(ann.place > 0 && isNewer(ann, early) && !isNewer(early, ann) && !isNewer({ ...ann, hands: 99 }, ann))
+  // The standings opened during play: everyone's stats, bots included, up to the orbit asked for.
+  const all = eventStats(res), first = eventStats(res, 1), bot = openSeats(t, slots)[0]
+  assert.equal(Object.keys(all).length, 18)
+  assert.deepEqual([all[a].vpip, all[a].hands, all[b].hands], [ann.vpip, ann.hands, bo.hands])
+  assert.ok(all[bot].hands > 25 && first[bot].hands <= 6 && first[b].hands === 0)
+  assert.deepEqual(fieldAfter(res, 6).map((r) => r.id), res.orbits[5].standings.map((r) => r.id))
+  assert.deepEqual(fieldAfter(res, 12).map((r) => [r.id, r.place, r.pct]), wholeField(res).map((r) => [r.id, r.place, r.pct]))
   const sum = [ann, early].reduce(addStats, emptyStats()); assert.equal(sum.vpip[1], ann.vpip[1] + early.vpip[1])
 })
 test("a player type needs enough hands and follows VPIP, PFR and aggression", () => {

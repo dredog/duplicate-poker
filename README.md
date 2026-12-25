@@ -21,6 +21,7 @@ your stack is compared with the players who sat in your seat, with your cards, a
 - Bots fill every seat nobody takes.
 - **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores 40% and −1 IMP for each orbit missed. The numbers are `LATE` in `src/engine/tournament.js` and `MISSED_IMPS` in `src/engine/imps.js`.
 - **Live games:** 30 seconds to act. The first time the clock runs out you check or fold. The second time in the same orbit a weaker stand-in bot takes over, and the table is told. Press "I'm back next orbit" to play again from the next orbit.
+- **Switching apps:** a phone cuts the connection when the page is in the background. On return the page reconnects at once (`src/store/wake.js`), and if the table played on without you it goes straight to the current hand.
 
 ## Stand-alone games
 
@@ -36,6 +37,8 @@ An invite-only game opens from its link or its six-character code; it is unliste
 ## Player stats
 
 VPIP, PFR, 3-bet, aggression and the rest are counted after every orbit and saved under the player's username, with no password.
+
+During a tournament, tapping your place above the table opens the overall standings with everyone's VPIP and PFR in that event, bots included. They count scored orbits only, and leave out hands a bot or the clock played for a person.
 Two people using the same name share one set of stats. Hands where the clock or the autopilot acted for the player are left out.
 After 100 hands a player is tagged with the player type they play most like. `npm run types` measures the bots with the same stats, which is
 where the cut-offs in `playerType` come from, so run it again after changing the bots.
@@ -44,10 +47,10 @@ Each tournament's counts are saved as played, not worked out again later, becaus
 
 ## Masterpoints
 
-Official tournaments (`src/schedule.js`) award masterpoints to players with an account. The rules are in `src/engine/masterpoints.js` and follow the American Contract Bridge League's club games.
+Official tournaments (`src/schedule.js`) award masterpoints to players with an account. The rules are in `src/engine/masterpoints.js` and the ranks are the American Contract Bridge League's.
 
-- First place earns 0.20 for every four players, up to 2.50. Places two to five earn 70%, 50%, 35% and 20% of that, and lower places earn first place divided by their place. The top 40% of the field are paid. `level: "special"` doubles an event.
-- A bot, or a player without an account, counts as a quarter of a player when the field is sized. Bots keep their places and earn nothing.
+- First place earns 1 for every person who plays. Each place down to 4th earns 70% of the place above it, and each one after that 85%. The top 40% of the field, bots included, are paid. `level: "special"` doubles an event.
+- Bots add nothing to the value; they keep their places and earn nothing. People without an account add to the value but can't earn any.
 - An account must play at least half of its orbits itself, and counts once however many seats it took.
 - **After each official tournament** run `npm run award -- <tournament id>` and commit `src/awards.data.js`. It works the result out again, compares it with the saved one and checks who owns each username.
 - Totals come from that file only. Pages can write to the database, so nothing there is added to a total. Until a tournament is recorded, its awards show as waiting to be confirmed.
