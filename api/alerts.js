@@ -5,7 +5,7 @@
 //   POST { op: "turn", t, seat, table, key }  checks the saved game, then alerts that seat
 import { createCipheriv, createDecipheriv, createECDH, createHash, hkdfSync, randomBytes } from "node:crypto"
 import { generateRequestDetails } from "web-push"
-import { SCHEDULED, amend } from "../src/schedule.js"
+import { official, amend } from "../src/schedule.js"
 
 const SITE = "https://duplicate-poker.vercel.app"
 const LASTS = 8 * 3600e3        // no alerts later than this after a tournament's start
@@ -69,7 +69,7 @@ async function turn(k, { t, seat, table, key, left }) {
   if (sent.has(id)) return "already sent"
   if (left) await new Promise((r) => setTimeout(r, LEFT_WAIT))
   const [slot, log, event] = await Promise.all([read(`tourneys/${t}/slots/${seat}`), read(`tourneys/${t}/logs/${table}`),
-    SCHEDULED.find((x) => x.id === t) || read(`tourneys/${t}`).then((d) => d && amend({ id: t, name: d.name?.stringValue, startAt: num(d.startAt) }))])
+    official(Date.now(), 2).find((x) => x.id === t) || read(`tourneys/${t}`).then((d) => d && amend({ id: t, name: d.name?.stringValue, startAt: num(d.startAt) }))])
   const since = event ? Date.now() - event.startAt : -1
   if (since < 0 || since > LASTS) return "not running"
   if (!slot?.push?.stringValue || !num(slot.hid)) return "not away"

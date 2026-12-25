@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { createECDH, randomBytes, createHash } from "node:crypto"
 import ece from "http_ece"
+import { dailyOn, SCHEDULED } from "../src/schedule.js"
 import { alertsDue } from "../src/engine/alerts.js"
 import { tableKey } from "../src/engine/tournament.js"
 import { keys, seal, unseal, goodSub, GET, POST } from "../api/alerts.js"
@@ -71,6 +72,13 @@ test("events whose saved actions carry a prefix get alerts too", async () => {
   assert.equal((await post(ask)).result, "sent")
   const text = JSON.parse(ece.decrypt(pushes[0].body, { version: "aes128gcm", privateKey: phone, authSecret: auth.toString("base64url") })); assert.match(text.title, /has started/)
   assert.equal((await post({ ...ask, table: tableKey(10, 2, "n") })).result, "sent")
+})
+test("official tournaments, which are not in the database, get alerts too", async (c) => {
+  for (const event of [SCHEDULED[0], dailyOn("2026-12-25"), dailyOn("2027-07-04")]) {
+    c.mock.timers.enable({ apis: ["Date"], now: event.startAt + 3600e3 }) // an hour in, already the next day in UTC
+    const ask = { ...(await game({ t: event.id })), table: tableKey(1, 0, event.rev) }; delete db["tourneys/" + event.id]
+    assert.equal((await post(ask)).result, "sent", event.id); c.mock.timers.reset()
+  }
 })
 test("a refused alert can be tried again, and nonsense is turned away", async () => {
   const ask = await game({ t: "tg" }); refuse = 500; assert.equal((await post(ask)).result, "refused"); refuse = 0; assert.equal((await post(ask)).result, "sent")

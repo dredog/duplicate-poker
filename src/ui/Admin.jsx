@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { compute, wholeField, FORMATS, orbitsIn, boardsIn, maxMps } from "../engine/tournament.js"
 import { savedResult } from "../engine/result.js"
-import { SCHEDULED } from "../schedule.js"
+import { official } from "../schedule.js"
 import { once } from "../store/index.js"
 import Standings, { cutLines } from "./Standings.jsx"
 import { Page, clockTime, mpNum, onImps, tone, signed } from "./bits.jsx"
@@ -38,7 +38,7 @@ export default function Admin({ store, onBack }) {
 function Events({ store, onBack }) {
   const [listed, setListed] = useState(null), [info, setInfo] = useState({}), [err, setErr] = useState(""), [round, setRound] = useState(0)
   useEffect(() => store?.list(setListed, () => setErr("The tournament list can't be read right now."), 200), [store])
-  const all = useMemo(() => (listed ? [...SCHEDULED, ...listed.filter((t) => !SCHEDULED.some((s) => s.id === t.id))].filter((t) => FORMATS[t.format]).sort((a, b) => b.startAt - a.startAt) : []), [listed])
+  const all = useMemo(() => (listed ? [...official(Date.now(), 30), ...listed.filter((t) => !official(Date.now(), 30).some((s) => s.id === t.id))].filter((t) => FORMATS[t.format]).sort((a, b) => b.startAt - a.startAt) : []), [listed])
   useEffect(() => {
     let on = true
     ;(async () => {

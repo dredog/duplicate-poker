@@ -17,13 +17,17 @@ export { BOTS, IMPS }
 export const BB = 2, STACKS = [40, 60, 100].map((n) => n * BB), FULL = 100 * BB
 export const bbOf = (t) => t.bb || 10
 export const blinds = (t) => ({ sb: bbOf(t) / 2, bb: bbOf(t), ante: bbOf(t) })
+// The ones marked old can't be chosen any more. They stay because tournaments were played with them.
 export const FORMATS = {
-  standard: { name: "Standard", size: 18, stages: [{ tables: 3, seats: 6, orbits: 6 }, { tables: 2, seats: 5, orbits: 6 }] },
-  open: { name: "No cut", size: 18, stages: [{ tables: 3, seats: 6, orbits: 12 }] },
-  short: { name: "Short", size: 18, stages: [{ tables: 3, seats: 6, orbits: 4 }, { tables: 2, seats: 5, orbits: 4 }] },
-  long: { name: "Long", size: 18, stages: [{ tables: 3, seats: 6, orbits: 8 }, { tables: 2, seats: 5, orbits: 8 }] },
-  three: { name: "Three-stage", size: 28, stages: [{ tables: 4, seats: 7, orbits: 5 }, { tables: 3, seats: 6, orbits: 5 }, { tables: 2, seats: 5, orbits: 6 }] },
+  open: { name: "Standard", size: 18, stages: [{ tables: 3, seats: 6, orbits: 12 }] },
+  sprint: { name: "Short", size: 18, stages: [{ tables: 3, seats: 6, orbits: 9 }] },
+  extended: { name: "Extended", size: 24, stages: [{ tables: 3, seats: 8, orbits: 7 }, { tables: 2, seats: 8, orbits: 7 }] },
+  standard: { old: true, name: "66 boards", size: 18, stages: [{ tables: 3, seats: 6, orbits: 6 }, { tables: 2, seats: 5, orbits: 6 }] },
+  short: { old: true, name: "44 boards", size: 18, stages: [{ tables: 3, seats: 6, orbits: 4 }, { tables: 2, seats: 5, orbits: 4 }] },
+  long: { old: true, name: "88 boards", size: 18, stages: [{ tables: 3, seats: 6, orbits: 8 }, { tables: 2, seats: 5, orbits: 8 }] },
+  three: { old: true, name: "Three-stage", size: 28, stages: [{ tables: 4, seats: 7, orbits: 5 }, { tables: 3, seats: 6, orbits: 5 }, { tables: 2, seats: 5, orbits: 6 }] },
 }
+export const CHOICES = Object.fromEntries(Object.entries(FORMATS).filter(([, f]) => !f.old))
 export const formatOf = (t) => (t.format === "practice" ? PRACTICE : FORMATS[t.format])
 export const boardsIn = (f) => f.stages.reduce((a, s) => a + s.orbits * s.seats, 0)
 // Where each cut falls: one entry for every stage after the first, with the number of players who go through.
