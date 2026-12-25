@@ -42,7 +42,8 @@ export default function App() {
   const go = (v) => { setView(v); try { if (v.t) location.hash = v.t.id; else if (v.v === "about") location.hash = "about"; else if (location.hash) location.hash = "lobby" } catch { /* framed */ } scrollTo(0, 0) }
   const hash = location.hash.slice(1), linked = view.v === "lobby" && !view.seen && hash && live.find((t) => t.id === hash)
   useEffect(() => { if (linked && store && name.trim()) setView({ v: "live", t: linked }) }, [!!linked, !!store]) // eslint-disable-line
-  const lobby = () => go({ v: "lobby", seen: true }), account = () => go({ v: "account" })
+  const lobby = () => go({ v: "lobby", seen: true }), account = () => go({ v: "account", from: view })
+  const back = () => (view.from ? go(view.from) : lobby()) // to the page this one was opened from
 
   // Stand-alone games. This browser remembers the ones it has joined, so invite-only games stay on its list.
   const [myGames, setMyGames] = useState(() => box.get("dp.games", {})), [notice, setNotice] = useState("")
@@ -80,12 +81,12 @@ export default function App() {
     if (!t.live) { box.del("dp.solo"); setSolo((s) => (s ? { ...s, over: true } : s)) }
   }, [])
 
-  if (view.v === "about") return <About onBack={lobby} onDefs={() => go({ v: "defs" })} onMasterpoints={() => go({ v: "masterpoints" })} />
-  if (view.v === "defs") return <Definitions onBack={lobby} />
+  if (view.v === "about") return <About onBack={lobby} onDefs={() => go({ v: "defs", from: view })} onMasterpoints={() => go({ v: "masterpoints", from: view })} />
+  if (view.v === "defs") return <Definitions onBack={back} />
   if (view.v === "admin") return <Admin store={store} onBack={lobby} />
-  if (view.v === "masterpoints") return <Masterpoints store={store} acct={acct} onAccount={store?.auth && account} onBack={lobby} />
+  if (view.v === "masterpoints") return <Masterpoints store={store} acct={acct} onAccount={store?.auth && account} onBack={back} />
   if (view.v === "stats") return <Stats name={name} onBack={lobby} />
-  if (view.v === "account" && store?.auth) return <Account auth={store.auth} acct={acct} guest={guest} onBack={lobby} />
+  if (view.v === "account" && store?.auth) return <Account auth={store.auth} acct={acct} guest={guest} onBack={back} />
   if (view.v === "solo" && solo) return <Solo key={solo.t.id} game={solo} onFinish={finish} onExit={lobby} />
   if (view.v === "live" && store) return <Live key={view.t.id} t={view.t} store={store} who={who} onFinish={finish} onExit={lobby} onAccount={account} />
   if (view.v === "game" && store) return <Game key={view.t.id} t={view.t} store={store} who={who} setName={setName} onProgress={keepGame} onExit={lobby} onAccount={account} />

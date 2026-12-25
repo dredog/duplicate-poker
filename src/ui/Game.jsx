@@ -11,7 +11,7 @@ import Table, { BetControls } from "./Table.jsx"
 import { orbitsText } from "./Games.jsx"
 import { ScoreHeads, ScoreCells } from "./Standings.jsx"
 import { OrbitScore, OrbitCell } from "./Score.jsx"
-import { Page, MiniCards, playDing, playChips, signed, tone, ord, pct, mpText, impText, onImps, mainText } from "./bits.jsx"
+import { Page, Back, MiniCards, playDing, playChips, signed, tone, ord, pct, mpText, impText, onImps, mainText } from "./bits.jsx"
 
 const why = (e) => e.message || e.code || "no connection"
 
@@ -146,7 +146,7 @@ function GameTable({ t, o, log, total, warn, onSave, onExit, onDone }) {
   if (st.done) return null
 
   const hands = st.spec.hands, net = st.chips[me] + (st.phase === "play" ? st.total[me] : 0) - st.spec.stack
-  return <div className="play"><header className="bar"><button className="link inline" onClick={onExit}>← Leave</button><span>{t.name}</span></header>
+  return <div className="play"><header className="bar"><Back onBack={onExit} label="Back to the game" /><span>{t.name}</span></header>
     <div className="info"><span>Orbit {o + 1}/{total} · Board {st.hand + 1}/{hands}</span><span>This orbit <b className={tone(net)}>{signed(net)}</b></span></div>
     {warn}
     <Table st={st} me={me} auto={{}} reveal={t.reveal} />

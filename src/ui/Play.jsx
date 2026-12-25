@@ -10,7 +10,7 @@ import Rank, { StyleNote } from "./Rank.jsx"
 import Table, { BetControls } from "./Table.jsx"
 import Score from "./Score.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
-import { Page, playDing, playChips, signed, tone, ord, pct, mpNum, impText, useNow, onImps } from "./bits.jsx"
+import { Page, Back, playDing, playChips, signed, tone, ord, pct, mpNum, impText, useNow, onImps } from "./bits.jsx"
 
 const CLOCK = 30, GRACE = 75, BREAK = 25     // seconds
 const findTable = (orb, me) => orb.tables.findIndex((x) => x.spec.seats.some((s) => s.id === me))
@@ -119,24 +119,25 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   const away = awayState(t, res, data.slots, me)
   const awayBar = away && <div className="banner" role="status">{away.back ? `You're back from orbit ${away.back + 1}. Until then a bot is playing your seat.`
     : <>Your clock ran out twice, so a bot is playing your seat{away.can ? "." : " for the rest of this last orbit."} {away.can && <button className="chip on" onClick={() => store.claim(t.id, me, { ...slot, back: res.g + 1 }).catch(() => setErr("Couldn't save that. Try again."))}>I'm back next orbit</button>}</>}</div>
-  const bar = <header className="bar"><button className="link inline" onClick={onExit}>← Leave</button><span>{t.name || F.name}</span></header>
+  // Going back never gives up the seat, but in a clocked tournament the clock runs on, so a stray tap has to be confirmed.
+  const ask = clocked && !res.done ? { title: "Leave the table?", yes: "Leave for now", no: "Stay", children: "Your seat stays yours, and you can come back from the lobby. Your clock keeps running while you're away, and if it runs out twice in an orbit a bot plays for you." } : null
+  const bar = <header className="bar"><Back onBack={onExit} label="Back to the lobby" ask={ask} /><span>{t.name || F.name}</span></header>
   const lostBar = cutOff && <div className="banner" role="status">Reconnecting…</div>
 
   if (ended) return <Final res={res} slots={data.slots} me={me} t={t} F={F} onExit={onExit} />
   const outAt = res.players[me]?.out
-  if (outAt && g > 0 && !(orb && k >= 0)) return <Page wide onBack={onExit} back="Leave">
+  if (outAt && g > 0 && !(orb && k >= 0)) return <Page wide onBack={onExit} back="Back to the lobby">
     <h2>You finished {ord(outAt.place)} of {F.size}</h2><p className="sub">The final stage is still being played. This list updates by itself.</p><Standings rows={wholeField(res)} me={me} reveal={reveal} cuts={cutLines(F, res.stage)} /></Page>
 
-  if (!orb || k < 0) return <Page wide onBack={onExit} back="Leave">
+  if (!orb || k < 0) return <Page wide onBack={onExit} back="Back to the lobby" ask={ask}>
     <h2>{slot?.from > res.g ? `You're in from orbit ${slot.from + 1}` : "Waiting for the other tables"}</h2>{lostBar}{awayBar}
     <Waiting res={res} me={me} /><Standings rows={wholeField(res)} me={me} cuts={cutLines(F, res.stage)} reveal={reveal} caption="Standings so far" /></Page>
 
   if (scored) {
     const o = res.orbits[g], lastOne = g === res.orbits.length - 1 && res.done, S = F.stages[o.stage], cutNow = o.orbit === S.orbits - 1 && F.stages[o.stage + 1]
-    return <Page wide>{lostBar}{awayBar}<Score orb={o} me={me} t={{ ...t, stack: t.stack || 1000 }} format={F} reveal={reveal} next={next} left={wait} nextLabel={lastOne ? "See the final result" : cutNow ? (res.players[me].out ? "See how it ends" : `Start stage ${o.stage + 2}`) : "Next orbit"} />
-      <button className="link" onClick={onExit}>← Leave and come back later</button></Page>
+    return <Page wide onBack={onExit} back="Back to the lobby" ask={ask}>{lostBar}{awayBar}<Score orb={o} me={me} t={{ ...t, stack: t.stack || 1000 }} format={F} reveal={reveal} next={next} left={wait} nextLabel={lastOne ? "See the final result" : cutNow ? (res.players[me].out ? "See how it ends" : `Start stage ${o.stage + 2}`) : "Next orbit"} /></Page>
   }
-  if (st.done) return <Page wide onBack={onExit} back="Leave"><h2>Orbit done</h2>{lostBar}{awayBar}<p className="sub">You finished on {st.chips[mySeat]} chips. Scores come up when every table has played these boards.</p><Waiting res={res} me={me} /></Page>
+  if (st.done) return <Page wide onBack={onExit} back="Back to the lobby" ask={ask}><h2>Orbit done</h2>{lostBar}{awayBar}<p className="sub">You finished on {st.chips[mySeat]} chips. Scores come up when every table has played these boards.</p><Waiting res={res} me={me} /></Page>
 
   const S = F.stages[orb.stage], net = st.chips[mySeat] + (st.phase === "play" ? st.total[mySeat] : 0) - st.spec.stack, prev = g > 0 ? res.orbits[g - 1]?.standings.find((r) => r.id === me) : null
   const over = st.phase === "handOver", h = st.last
