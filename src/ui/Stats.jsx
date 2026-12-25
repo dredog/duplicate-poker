@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react"
-import { STATS, emptyStats, addStats, statValue, userKey, playerType, typical, TAG_HANDS } from "../engine/stats.js"
+import { STATS, emptyStats, addStats, statValue, userKey, playerType, typical, TAG_HANDS, RANGES, EVENT_MONTHS, within, playedAt } from "../engine/stats.js"
 import { TYPES } from "../engine/profiles.js"
 import { loadStats, recentPlayers } from "../store/stats.js"
 import { Page, pct, ord } from "./bits.jsx"
 import { mpOf, mps } from "./Masterpoints.jsx"
 import { rankOf } from "../engine/masterpoints.js"
 
+const months = (n) => (n === 1 ? "month" : `${n} months`)
 const FEW = 20 // fewer chances than this and the number is shown dimmed
 const show = (s, x) => {
   const v = statValue(s, x.key)
@@ -27,13 +28,13 @@ function BySize({ s }) {
 }
 
 export default function Stats({ name, onBack }) {
-  const [who, setWho] = useState(name.trim()), [typed, setTyped] = useState(name.trim()), [data, setData] = useState(null), [recent, setRecent] = useState([]), [only, setOnly] = useState("all")
+  const [who, setWho] = useState(name.trim()), [typed, setTyped] = useState(name.trim()), [data, setData] = useState(null), [recent, setRecent] = useState([]), [only, setOnly] = useState("all"), [range, setRange] = useState(0)
   const user = userKey(who)
   useEffect(() => { let on = true; setData(null); if (user) loadStats(user).then((d) => on && setData(d)); return () => { on = false } }, [user])
   useEffect(() => { let on = true; recentPlayers().then((r) => on && setRecent(r)); return () => { on = false } }, [])
   const look = (n) => { setTyped(n); setWho(n) }
-  const all = data?.rows || [], rows = all.filter((r) => only === "all" || r.live === (only === "live")), s = rows.reduce(addStats, emptyStats())
-  const total = all.reduce(addStats, emptyStats()), type = TYPES[playerType(total)]
+  const all = data?.rows || [], recentRows = within(all, range, Date.now()), rows = recentRows.filter((r) => only === "all" || r.live === (only === "live")), s = rows.reduce(addStats, emptyStats())
+  const total = recentRows.reduce(addStats, emptyStats()), type = TYPES[playerType(total)]
   const orbits = rows.reduce((a, r) => a + r.orbits, 0), score = rows.reduce((a, r) => a + r.pct, 0)
   return <Page wide onBack={onBack}><h2>{user ? all[0]?.name || who.trim() : "Player stats"}</h2>
     <form className="lookup" onSubmit={(e) => { e.preventDefault(); look(typed.trim()) }}>
@@ -44,14 +45,17 @@ export default function Stats({ name, onBack }) {
     {data && !data.shared && <p className="note">These are the games saved in this browser only. The shared stats can't be reached right now.</p>}
     {data && !all.length && <p className="sub">No hands recorded for this name yet. Stats are added after every orbit.</p>}
     {all.length > 0 && <>
-      <div className="where">{type ? <><b>{type.name}</b><br />{type.how}</> : <>Your player type shows after {TAG_HANDS} hands. {TAG_HANDS - total.hands} to go.</>}</div>
+      <div className="where">{type ? <><b>{type.name}</b><br />{type.how}</> : <>A player type shows after {TAG_HANDS} hands{range ? ` in the last ${months(range)}` : ""}. {TAG_HANDS - total.hands} to go.</>}</div>
+      <div className="pick"><span>Played in</span>{RANGES.map((m) => <button key={m} className={"chip " + (m === range ? "on" : "")} aria-pressed={m === range} onClick={() => setRange(m)}>{m ? `Last ${months(m)}` : "All time"}</button>)}</div>
       <div className="pick"><span>Games</span>{[["all", "All"], ["live", "Live"], ["bots", "Against bots"]].map(([v, l]) => <button key={v} className={"chip " + (v === only ? "on" : "")} aria-pressed={v === only} onClick={() => setOnly(v)}>{l}</button>)}</div>
       <div className="rate"><div><b>{s.hands.toLocaleString("en-US")}</b><small>hands</small></div><div><b>{rows.length}</b><small>{rows.length === 1 ? "tournament" : "tournaments"}</small></div><div><b>{orbits ? pct(score / orbits) : "–"}</b><small>average score</small></div></div>
-      <BySize s={s} />
+      {!s.hands && <p className="sub">No hands in this range.</p>}
+      {s.hands > 0 && <><BySize s={s} />
       {STATS.map((g) => <section key={g.group}><h3>{g.group}</h3><dl className="stats">{g.items.map((x) => <div key={x.key} className={few(s, x) ? "few" : ""}>
-        <dt>{x.name}</dt><dd><b>{show(s, x)}</b><small>{chances(s, x)}</small></dd><p>{x.how}</p></div>)}</dl></section>)}
+        <dt>{x.name}</dt><dd><b>{show(s, x)}</b><small>{chances(s, x)}</small></dd><p>{x.how}</p></div>)}</dl></section>)}</>}
+      <p className="note">In events, the type beside a player's name comes from their last {months(EVENT_MONTHS)} only. A tournament counts by the date its latest hands were played.</p>
       <p className="note">Dimmed numbers come from fewer than {FEW} chances, so they can still swing a lot. Hands where the clock or the autopilot acted for you, and hands everyone folded to you in the big blind, aren't counted.</p>
-      <details><summary>Tournaments counted here</summary><ul className="same">{rows.slice(0, 30).map((r) => <li key={r.id}><span>{r.title || "Against bots"}<small>{new Date(r.at).toLocaleDateString()} · {r.hands} hands</small></span><span>{r.place ? `${ord(r.place)} of ${r.of}` : r.done ? "finished" : "not finished"}</span><span>{r.orbits ? pct(r.pct / r.orbits) : "–"}</span></li>)}</ul></details>
+      <details><summary>Tournaments counted here</summary><ul className="same">{rows.slice(0, 30).map((r) => <li key={r.id}><span>{r.title || "Against bots"}<small>{new Date(playedAt(r)).toLocaleDateString()} · {r.hands} hands</small></span><span>{r.place ? `${ord(r.place)} of ${r.of}` : r.done ? "finished" : "not finished"}</span><span>{r.orbits ? pct(r.pct / r.orbits) : "–"}</span></li>)}</ul></details>
     </>}
     <p className="note">Stats go by username. Once a username has an account, only its owner can add to them. Without an account, two people using the same name share one set of stats.</p>
   </Page>

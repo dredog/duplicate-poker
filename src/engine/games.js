@@ -5,6 +5,7 @@ import { rngFrom, shuffle } from "./cards.js"
 import { createOrbit, startHand, act } from "./orbit.js"
 import { drawTypes, BOT_NAMES, BOTS } from "./profiles.js"
 import { countHand, emptyStats, userKey } from "./stats.js"
+import { countBoard, emptyCoach } from "./coach.js"
 import { sharedPlaces, byScore, mainScore, impsOf, IMPS } from "./imps.js"
 import { scoreSeat, blinds, bbOf, BB } from "./tournament.js"
 
@@ -73,8 +74,18 @@ export function scoreGame(t, slots, logs, cache = {}) {
 
 // The saved stats for one player's hands so far, in the form statRecord() uses for tournaments. There is no place,
 // because it can move for as long as people keep playing, and a record with a place is never replaced.
-export function gameStats(t, p, now) {
+export function gameStats(t, p, now, players = []) {
   const c = emptyStats(), ended = p.runs.filter((st) => st.done), scored = p.scores.filter(Boolean)
   for (const st of ended) for (const h of st.results) countHand(h, mySeatIn(st), c)
-  return { id: `${t.id}_${p.key}`, user: userKey(p.name), name: p.name, game: t.id, title: t.name || "", live: false, done: p.done, at: now, orbits: scored.length, pct: scored.reduce((a, s) => a + s.pct, 0), place: 0, of: 0, ...c }
+  return { id: `${t.id}_${p.key}`, user: userKey(p.name), name: p.name, game: t.id, title: t.name || "", live: false, done: p.done, at: now, orbits: scored.length, pct: scored.reduce((a, s) => a + s.pct, 0), place: 0, of: 0, ...c, coach: gameCoach(t, p, players) }
+}
+// How each board went against everyone else who has finished the same orbit. Seats are the same at every table.
+export function gameCoach(t, p, players) {
+  const c = emptyCoach()
+  p.runs.forEach((st, o) => {
+    if (!st.done) return
+    const others = players.filter((q) => q.key !== p.key && q.ended > o)
+    st.results.forEach((h, b) => countBoard(c, h, mySeatIn(st), others.map((q) => q.runs[o].results[b]), { o: o + 1, b: b + 1 }, t.bots || 1, bbOf(t)))
+  })
+  return c
 }

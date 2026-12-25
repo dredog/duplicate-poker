@@ -45,10 +45,21 @@ Two people using the same name share one set of stats. Hands where the clock or 
 Every stat is also counted for each table size, because fewer players means looser play, and the stats page shows VPIP, PFR and 3-bet
 for each size beside what the Balanced bot does there (`TYPICAL` in `stats.js`).
 
+The stats page can be limited to the last 1, 2, 3, 6 or 12 months. In events, the type beside a player's name comes from their last month of play.
+
 After 500 hands a player is tagged with the player type they play most like. `npm run types` measures the bots with the same stats, which is
 where the cut-offs in `playerType` come from, so run it again after changing the bots.
 
 Each tournament's counts are saved as played, not worked out again later, because changing the bots changes how old logs replay.
+
+## The coach
+
+**Your coach** in the lobby turns a player's saved games into up to three things to work on.
+
+- **Tendencies** are compared with the Balanced bot in this same game, not with cash-game averages, because the ante changes what is normal. VPIP, PFR and 3-bet are compared at the table sizes the player played. They show once a player has 500 hands, the same number as the player type tag (`TAG_HANDS` in `src/engine/stats.js`). A tendency also needs at least 10 chances and a gap that is unlikely to be luck.
+- **Same cards** shows from the first scored orbit. It compares each board with the players who held the same cards in the same seat elsewhere, grouped by who folded and when.
+- **Practice against your habits** seats you with five bots that adjust to those tendencies and learn more after every orbit. They stay out of tournaments, where they would make tables unequal. Before 500 hands practice still works, but it doesn't list the player's habits. Practice isn't added to stats or ratings.
+- After changing the bots or charts, run `npm run baseline` to measure the Balanced bot again.
 
 ## Masterpoints
 
@@ -122,5 +133,7 @@ is for friendly games, not for prizes.
 - `src/engine/movements.js` who sits where, made by `scripts/make-movements.mjs`
 - `src/engine/hands.js` a finished board street by street, for looking back
 - `src/engine/stats.js` what each player stat counts
+- `src/engine/coach.js` what a player's tendencies mean and how boards went against the same cards
+- `src/engine/exploit.js` how practice bots adjust to one player
 - `src/store/` saving: browser only, Firebase, or claude.ai
 - `src/ui/` screens

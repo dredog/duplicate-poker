@@ -77,3 +77,11 @@ test("stats count every finished orbit, and a score only once someone else has p
   assert.equal(alone.user, "ann b"); assert.equal(alone.orbits, 0); assert.equal(both.orbits, 1); assert.equal(both.done, true)
   assert.ok(alone.hands > 0 && alone.hands <= 12 && alone.hands === both.hands); assert.ok(isNewer(both, alone) && !isNewer(alone, both))
 })
+test("the coach compares stand-alone games with the same boards at other players' tables", () => {
+  const t = game(12), logs = { a: playAll(t, wild("a")), b: playAll(t, wild("b"), 1) }, slots = { a: { name: "a", pid: "a" }, b: { name: "b", pid: "b" } }
+  const coach = (r, k) => gameStats(t, r.players.find((p) => p.key === k), 5, r.players).coach, r = scoreGame(t, slots, logs)
+  const a = coach(r, "a"), b = coach(r, "b"), alone = coach(scoreGame(t, { a: slots.a }, logs), "a")
+  assert.ok(a.all[0] > 0 && a.all[0] <= 6)                      // b has finished one orbit only
+  assert.deepEqual([a.all[0], a.all[1]], [b.all[0], -b.all[1] || 0])  // one's gain is the other's loss
+  assert.equal(alone.all[0], 0); assert.ok(alone.oTight[1] + alone.oLoose[1] > 0)
+})

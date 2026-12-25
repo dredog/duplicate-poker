@@ -7,7 +7,7 @@ import Play from "./Play.jsx"
 import { LookBack } from "./Hands.jsx"
 import { PlayerTypes, useTypeName } from "./PlayerTag.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
-import { Page, Countdown, clockTime, useNow, pct, onImps, impText } from "./bits.jsx"
+import { Page, Ask, Countdown, clockTime, useNow, pct, onImps, impText } from "./bits.jsx"
 import { mainScore, MISSED_IMPS } from "../engine/imps.js"
 import { shape } from "./Lobby.jsx"
 import { AlertSwitch, useTurnAlerts } from "./Alerts.jsx"
@@ -19,7 +19,7 @@ export default function Live(props) {
   return <PlayerTypes names={names}><Event {...props} setNames={setNames} /></PlayerTypes>
 }
 function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
-  const [data, setData] = useState(null), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [slow, setSlow] = useState(false), [watching, setWatching] = useState(false), [taken, setTaken] = useState(false), [lost, setLost] = useState(false)
+  const [data, setData] = useState(null), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [slow, setSlow] = useState(false), [watching, setWatching] = useState(false), [taken, setTaken] = useState(false), [lost, setLost] = useState(false), [quitting, setQuitting] = useState(false)
   useEffect(() => {
     const i = setTimeout(() => setSlow(true), 10000)
     const off = store.watch(t.id, (d) => { clearTimeout(i); setSlow(false); setLost(false); setData(d) }, () => setLost(true))
@@ -63,7 +63,8 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
     {taken && <p className="bad" role="alert">{who.name} belongs to an account. If it's yours, <button className="link inline" onClick={onAccount}>sign in</button>. Otherwise go back and pick another username.</p>}
     <h3>{people.length} {people.length === 1 ? "player" : "players"} signed up. Bots fill the other {F.size - people.length} seats.</h3>
     <ul className="names">{people.sort((a, b) => a.at - b.at).map((p) => <Signed key={p.pid} p={p} you={who.pids.includes(p.pid)} />)}{botField(t).map((b, i) => (slots[i] ? null : <li key={i}>{b.name}</li>))}</ul>
-    {mine != null && !begun && <button className="link" onClick={() => store.leave(t.id, mine)}>Give up my seat</button>}
+    {mine != null && !begun && <button className="link" onClick={() => setQuitting(true)}>Give up my seat</button>}
+    {quitting && mine != null && !begun && <Ask title="Give up your seat?" yes="Give up my seat" no="Keep my seat" onYes={() => store.leave(t.id, mine)} onClose={() => setQuitting(false)}>A bot or another player can take it. You can take a seat again while there is one free.</Ask>}
     {res && !mine && <button className="link" onClick={() => setWatching(true)}>Just watch the standings</button>}
   </Page>
 }

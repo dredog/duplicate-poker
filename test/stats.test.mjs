@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { createOrbit, act } from "../src/engine/orbit.js"
 import { runTable, compute, openSeats, fieldAfter, wholeField } from "../src/engine/tournament.js"
-import { countHand, emptyStats, addStats, statValue, statRecord, playerStats, eventStats, userKey, isNewer, playerType, TAG_HANDS } from "../src/engine/stats.js"
+import { countHand, emptyStats, addStats, statValue, statRecord, playerStats, eventStats, userKey, isNewer, playerType, TAG_HANDS, RANGES, monthsBefore, within, keepDate } from "../src/engine/stats.js"
 
 // Six seats, button in seat 0, so seat 1 is SB, 2 is BB, 3 acts first, 5 is CO.
 const spec = (key = "k", human) => ({ key, seats: Array.from({ length: 6 }, (_, id) => ({ id, name: "P" + id, type: "balanced", human: id === human })), stack: 1000, sb: 5, bb: 10, ante: 10, hands: 6 })
@@ -81,6 +81,17 @@ test("the same VPIP is tighter play at a smaller table", () => {
   assert.deepEqual([5, 6, 8].map((n) => playerType(style(n, 31, 21, 3, 56))), ["tag", "balanced", "lag"])
   // Hands saved without a table size count as 6-player tables.
   assert.equal(playerType({ ...style(5, 31, 21, 3, 56), size: {} }), "balanced")
+})
+test("a time range keeps the records whose hands were played in it", () => {
+  const now = new Date(2027, 2, 31, 12).getTime(), day = 864e5
+  assert.equal(monthsBefore(now, 1), new Date(2027, 1, 28, 12).getTime()); assert.equal(monthsBefore(now, 6), new Date(2026, 8, 30, 12).getTime())
+  assert.equal(monthsBefore(now, 12), new Date(2026, 2, 31, 12).getTime())
+  const rows = [1, 40, 80, 170, 300, 500].map((d) => ({ at: now - d * day, hands: d }))
+  assert.deepEqual(RANGES.map((m) => within(rows, m, now).length), [1, 2, 3, 4, 5, 6])
+  // Saved again months later because others finished the game: it keeps the date of its hands. New hands move it.
+  const first = keepDate({ at: 100, hands: 20 }, null), again = keepDate({ at: 900, hands: 20 }, first)
+  assert.deepEqual([first.last, again.at, again.last, keepDate({ at: 950, hands: 25 }, again).last], [100, 900, 100, 950])
+  assert.equal(keepDate({ at: 900, hands: 20 }, { at: 300, hands: 20 }).last, 300)
 })
 test("stats are kept for each table size and add up to the totals", () => {
   const hand = (n) => { const st = createOrbit({ ...spec(), seats: spec().seats.slice(0, n), hands: n }); while (st.phase === "play") act(st, st.k ? "f" : "r30"); return st.last }

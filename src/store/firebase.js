@@ -68,7 +68,7 @@ export function firebaseStore(env) {
       return how !== "clash"
     },
     stats: {
-      put: (rec, newer) => change(doc(db, "stats", rec.id), (o) => (newer(rec, o.id ? o : null) ? rec : null)),
+      put: (rec, newer, merge) => change(doc(db, "stats", rec.id), (o) => { const old = o.id ? o : null; return newer(rec, old) ? merge(rec, old) : null }),
       of: async (user) => (await getDocs(query(collection(db, "stats"), where("user", "==", user)))).docs.map((d) => d.data()),
       recent: async () => (await getDocs(query(collection(db, "stats"), orderBy("at", "desc"), limit(40)))).docs.map((d) => d.data()),
     },

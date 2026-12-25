@@ -10,8 +10,9 @@ import { typeOf } from "./profiles.js"
 const val = (ch) => (ch.charCodeAt(0) - 65) / 20
 const parsed = { 1: {}, 2: {} }
 // v is the bot version the tournament was set up with (see profiles.js).
-const ver = (st) => (st.spec.bots >= 2 ? 2 : 1)
-function chart(v, depth, spot, seat, opener) {
+export const chartsOf = (bots) => (bots >= 2 ? 2 : 1)
+const ver = (st) => chartsOf(st.spec.bots)
+export function chart(v, depth, spot, seat, opener) {
   // Below 13 bb there are opening charts only; the 20 bb charts answer everything else.
   if (v === 2 && depth < 13) { const c = lookup(2, 10, spot, seat, opener); if (c) return c }
   return lookup(v, depth >= 70 ? 100 : depth >= 30 ? 40 : 20, spot, seat, opener)
@@ -49,7 +50,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const adjust = (freq, total, pct, m) => (m === 1 ? freq : m < 1 ? (pct < total * m ? Math.max(freq, .5) : 0) : pct < total * m ? Math.max(freq, .85) : freq)
 
 export function decide(st) {
-  const s = st.toAct, seat = st.spec.seats[s], P = typeOf(seat.type).p
+  const s = st.toAct, seat = st.spec.seats[s], base = typeOf(seat.type).p, foe = st.spec.foe
+  // In practice games the bots know one player's tendencies. Everywhere else there is no foe.
+  const P = foe && seat.id !== foe.id ? foe.against(base, st, st.spec.seats.findIndex((x) => x.id === foe.id), foe.read) : base
   const line = st.hist.map((h) => h.s + h.a + (h.to || "")).join(",")
   const r = rngFrom(`bot|${st.spec.key}|${st.hand}|${s}|${seat.type}|${line}`)
   const L = legal(st)
@@ -239,7 +242,7 @@ function postflop(st, s, P, L, r) {
     if (!L.canRaise || trapping) return "c"
     const vt = (river ? .66 : .61) - P.thin
     if (he > vt) {
-      if (x < clamp((he > .8 ? .86 : .7) * P.bet * (lastToAct ? 1.08 : aggressor ? 1 : .55), 0, .97)) return size(he > .85 ? [.5, .75, 1][Math.floor(y * 3)] : [.33, .5, .66][Math.floor(y * 3)])
+      if (x < clamp((he > .8 ? .86 : .7) * P.bet * (lastToAct ? 1.08 : aggressor ? 1 : .55), 0, .97)) return size((he > .85 ? [.5, .75, 1] : [.33, .5, .66])[Math.floor(y * 3)] * (1 + (P.big || 0)))
       return "c"
     }
     const crowd = Math.pow(.42, opp - 1), rb = river ? P.riverBluff : 1

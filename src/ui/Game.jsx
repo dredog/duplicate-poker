@@ -12,7 +12,7 @@ import Table, { BetControls } from "./Table.jsx"
 import { orbitsText } from "./Games.jsx"
 import { ScoreHeads, ScoreCells } from "./Standings.jsx"
 import { OrbitScore, OrbitCell } from "./Score.jsx"
-import { Page, playDing, playChips, signed, tone, ord, pct, mpText, impText, onImps, mainText } from "./bits.jsx"
+import { Page, Back, playDing, playChips, signed, tone, ord, pct, mpText, impText, onImps, mainText } from "./bits.jsx"
 
 const why = (e) => e.message || e.code || "no connection"
 
@@ -56,7 +56,7 @@ export default function Game({ t, store, who, setName, onExit, onProgress, onAcc
   useEffect(() => { if (played != null) onProgress(t, played) }, [played]) // eslint-disable-line
 
   const scored = my?.scores.filter(Boolean).length
-  useEffect(() => { if (my?.ended) saveStats(gameStats(t, my, Date.now())) }, [my?.ended, scored]) // eslint-disable-line
+  useEffect(() => { if (my?.ended) saveStats(gameStats(t, my, Date.now(), res.players)) }, [my?.ended, scored]) // eslint-disable-line
 
   if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || (lost ? "The game can't be reached yet. Still trying." : "Loading…")}</p></Page>
   const warn = (err || unsaved) && <div className="banner bad" role="alert">{unsaved ? "Your last actions aren't saved yet. Still trying, so keep this page open." : err}</div>
@@ -147,7 +147,7 @@ function GameTable({ t, o, log, total, warn, onSave, onExit, onDone }) {
   if (st.done) return null
 
   const hands = st.spec.hands, net = st.chips[me] + (st.phase === "play" ? st.total[me] : 0) - st.spec.stack
-  return <div className="play"><header className="bar"><button className="link inline" onClick={onExit}>← Leave</button><span>{t.name}</span></header>
+  return <div className="play"><header className="bar"><Back onBack={onExit} label="Back to the game" /><span>{t.name}</span></header>
     <div className="info"><span>Orbit {o + 1}/{total} · Board {st.hand + 1}/{hands}</span><span>This orbit <b className={tone(net)}>{signed(net)}</b></span></div>
     {warn}
     <Table st={st} me={me} auto={{}} reveal={t.reveal} />
