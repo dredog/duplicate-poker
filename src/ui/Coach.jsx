@@ -47,7 +47,7 @@ export default function Coach({ name, onBack, onStats, onPractice }) {
   // Tendencies wait for enough hands. How boards went against the same cards isn't a tendency, so it always shows.
   const ready = stats.hands >= TAG_HANDS, tips = ready ? advise(stats, coach) : [], sits = situations(coach), spots = !ready ? [] : CHART.filter(([k]) => coach[k][1] >= 5)
   return <Page wide onBack={onBack}><h2>Your coach</h2>
-    <p className="sub">{name.trim()}, {stats.hands.toLocaleString("en-US")} hands. {ready && "Compared with the Balanced bot in this same game."}</p>
+    <p className="sub">{name.trim()}, {stats.hands.toLocaleString("en-US")} hands. {ready && "Compared with the Balanced bot at the table sizes you played."}</p>
     {!ready ? <div className="where"><b>Your tendencies show after {TAG_HANDS} hands.</b><br />{TAG_HANDS - stats.hands} to go. Until then, see how you did against people with the same cards.</div>
       : tips.length ? <ol className="tips">{tips.map((a, i) => <Tip key={a.name} a={a} i={i} />)}</ol>
       : <div className="where in"><b>No clear leaks yet.</b> Your numbers are close to the Balanced bot's, or there aren't enough hands to tell them apart.</div>}

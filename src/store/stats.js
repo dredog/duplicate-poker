@@ -3,6 +3,8 @@
 import { box } from "./local.js"
 import { sharedStore } from "./index.js"
 import { isNewer, addStats, emptyStats, playerType } from "../engine/stats.js"
+import { FORMATS } from "../engine/tournament.js"
+import { SCHEDULED } from "../schedule.js"
 
 const KEY = "dp.stats", KEEP = 300
 const mine = () => box.get(KEY, {})
@@ -33,13 +35,16 @@ export function saveStats(rec) {
   box.set(KEY, all)
   sendStats()
 }
+// Records saved before table sizes were kept have no `size`. Fill it in where the event only had one size.
+const sized = Object.fromEntries(SCHEDULED.map((t) => [t.id, [...new Set((FORMATS[t.format]?.stages || []).map((s) => s.seats))]]).filter(([, n]) => n.length === 1).map(([id, n]) => [id, n[0]]))
+const withSize = (r) => (r.size || !sized[r.game] ? r : { ...r, size: { [sized[r.game]]: r } })
 // One player's records, newest first. `shared` is false when only this browser's could be read.
 export async function loadStats(user) {
   const store = await sharedStore(), got = {}
   let shared = !!store.live
   if (shared) try { for (const r of await store.stats.of(user)) got[r.id] = r } catch { shared = false }
   for (const r of Object.values(mine())) if (r.user === user && isNewer(r, got[r.id])) got[r.id] = r
-  return { shared, rows: Object.values(got).sort((a, b) => b.at - a.at) }
+  return { shared, rows: Object.values(got).map(withSize).sort((a, b) => b.at - a.at) }
 }
 // Names of people who played lately, for the look-up list.
 export async function recentPlayers() {

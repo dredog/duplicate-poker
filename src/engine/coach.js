@@ -2,7 +2,7 @@
 // each board went against the other people and bots who held the same cards in the same seat.
 import { chart, handIndex } from "./bots.js"
 import { seatName } from "./orbit.js"
-import { BASELINE, USUAL } from "./baseline.js"
+import { BASELINE, BY_SIZE, USUAL } from "./baseline.js"
 
 // ── What gets counted ──
 // Five ways a board can part from the same cards at another table. Each is [boards, total bb gained, total of squares].
@@ -125,9 +125,18 @@ export const TENDENCIES = {
 }
 const valueOf = (k, stats, coach) => (TENDENCIES[k].src === "coach" ? coach[k] : stats[k])
 const MIN_CHANCES = 10
+// What Balanced would do at the same mix of table sizes, because fewer players means looser play. Hands without
+// a size, from before sizes were kept, are compared with Balanced overall.
+export function baseOf(k, stats) {
+  const row = BY_SIZE[k], n = stats[k]?.[1]; if (!row || !n || !stats.size) return BASELINE[k]
+  const known = Object.keys(row).map(Number), near = (x) => known.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a))
+  let sum = 0, split = 0
+  for (const x in stats.size) { const c = stats.size[x][k][1]; sum += c * row[near(+x)]; split += c }
+  return (sum + Math.max(0, n - split) * BASELINE[k]) / Math.max(n, split)
+}
 // How sure the numbers are: standard errors away from Balanced.
 export function measure(k, stats, coach) {
-  const [did, n] = valueOf(k, stats, coach), base = BASELINE[k]
+  const [did, n] = valueOf(k, stats, coach), base = baseOf(k, stats)
   if (n < MIN_CHANCES) return null
   const p = did / n, d = p - base
   return { k, p, n, did, base, d, z: d / Math.sqrt(base * (1 - base) / n) }
@@ -162,7 +171,7 @@ export function advise(stats, coach) {
 export function readOf(stats, coach) {
   const out = {}
   for (const k in TENDENCIES) {
-    const [did, n] = valueOf(k, stats, coach), base = BASELINE[k], p = (did + base * 15) / (n + 15)
+    const [did, n] = valueOf(k, stats, coach), base = baseOf(k, stats), p = (did + base * 15) / (n + 15)
     out[k] = Math.round(Math.max(-1, Math.min(1, (p - base) / (TENDENCIES[k].off * 2))) * 100) / 100
   }
   return out

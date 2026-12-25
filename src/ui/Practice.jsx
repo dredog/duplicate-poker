@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { emptyStats, addStats, userKey, TAG_HANDS } from "../engine/stats.js"
 import { emptyCoach, addCoach, TENDENCIES, readOf } from "../engine/coach.js"
 import { startRead, mergeRead, plans } from "../engine/exploit.js"
-import { BASELINE } from "../engine/baseline.js"
+import { BASELINE, BY_SIZE } from "../engine/baseline.js"
 import { loadStats } from "../store/stats.js"
 import Standings from "./Standings.jsx"
 import { Page, pct, ord } from "./bits.jsx"
@@ -43,7 +43,7 @@ export function PracticeEnd({ res, me, t, onExit }) {
     <Standings rows={res.standings} me={me} />
     {rows.length > 0 && <><h3>Did your habits change?</h3>
       <table className="sits"><thead><tr><th className="l">Habit</th><th>Before</th><th>This time</th><th>Balanced</th></tr></thead>
-        <tbody>{rows.map((k) => <tr key={k}><td className="l">{LABEL[k]}</td><td>{t.known?.[k]?.[1] >= 5 ? rate(t.known[k]) : "–"}</td><td><b>{rate(of(k))}</b><small>{of(k)[0]} of {of(k)[1]}</small></td><td>{pct(BASELINE[k], 0)}</td></tr>)}</tbody></table>
+        <tbody>{rows.map((k) => <tr key={k}><td className="l">{LABEL[k]}</td><td>{t.known?.[k]?.[1] >= 5 ? rate(t.known[k]) : "–"}</td><td><b>{rate(of(k))}</b><small>{of(k)[0]} of {of(k)[1]}</small></td><td>{pct(BY_SIZE[k]?.[6] ?? BASELINE[k], 0)}</td></tr>)}</tbody></table>
       <p className="note">36 boards is a small sample, so look for large moves only.</p></>}
     {t.habits && <Plans read={res.read} title="What they'd go after next" />}
   </Page>

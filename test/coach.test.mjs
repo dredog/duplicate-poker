@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { compute } from "../src/engine/tournament.js"
 import { playerStats, emptyStats, addStats } from "../src/engine/stats.js"
-import { playerCoach, countBoard, emptyCoach, addCoach, advise, readOf, measure, SITS, TENDENCIES } from "../src/engine/coach.js"
+import { playerCoach, countBoard, emptyCoach, addCoach, advise, readOf, baseOf, measure, SITS, TENDENCIES } from "../src/engine/coach.js"
 import { BOTS } from "../src/engine/profiles.js"
 import { BASELINE } from "../src/engine/baseline.js"
 
@@ -51,6 +51,13 @@ test("known player types get advice that fits them", () => {
   assert.ok(tips("station").includes("afq-") && tips("station").some((x) => ["fcb-", "late-", "wtsd+", "vpip+", "fsteal-"].includes(x)), tips("station"))
   assert.ok(tips("maniac").includes("three+") && tips("maniac").some((x) => ["vpip+", "pfr+", "afq+"].includes(x)), tips("maniac"))
   assert.ok(tips("nit").some((x) => ["vpip-", "pfr-", "fsteal+"].includes(x)), tips("nit"))
+})
+test("early stats are compared at the table sizes the player played", () => {
+  const at = (n, did) => { const c = { ...emptyStats(), hands: 600, vpip: [did, 600] }; return { ...c, size: { [n]: c } } }
+  assert.ok(baseOf("vpip", at(5, 220)) > baseOf("vpip", at(7, 220)))
+  // The same VPIP is normal with five players and loose with seven.
+  assert.ok(Math.abs(measure("vpip", at(5, 220), emptyCoach()).z) < 1.5); assert.ok(measure("vpip", at(7, 220), emptyCoach()).z > 3)
+  assert.equal(baseOf("vpip", { ...at(5, 220), size: {} }), BASELINE.vpip)   // from before sizes were kept
 })
 test("a read points the right way, and stays near zero without evidence", () => {
   const r = readOf(seen.maniac.s, seen.maniac.c), none = readOf(emptyStats(), emptyCoach())
