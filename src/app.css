@@ -21,6 +21,8 @@ h3{font-size:16px;margin-top:6px}
 .check{display:flex;gap:10px;align-items:center;font-size:15px}.check input{width:20px;height:20px;accent-color:var(--gold)}
 .b{border:0;border-radius:10px;padding:11px 18px;min-height:46px;font-weight:700;color:#fff}
 .full{width:100%}
+/* Stays in view at the bottom of a long page. */
+.stay{position:sticky;bottom:10px;z-index:2;box-shadow:0 0 0 10px #10141b}
 .green{background:linear-gradient(135deg,#23914f,#1a7340)}.blue{background:linear-gradient(135deg,#2577ab,#1a5276)}.slate{background:#2c3e50}.red{background:#8a2020}.orange{background:linear-gradient(135deg,#b95f12,#a04400)}.purple{background:#77399a}
 .event{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;background:rgba(241,196,15,.08);border:1px solid rgba(241,196,15,.45);border-radius:12px;padding:14px}
 .event small,.go small{display:block;color:var(--dim);font-size:13px}.go{text-align:right;flex:none}

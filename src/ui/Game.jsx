@@ -180,6 +180,7 @@ function GameScore({ t, res, me, o, warn, onBack, onNext }) {
     <div className="over">{t.name}</div><h2>Orbit {o + 1} of {res.orbits}</h2>{warn}
     {s ? <OrbitScore s={s} imps={onImps(me)} />
       : <div className="big"><b className={tone(mine.chips - stack)}>{signed((mine.chips - stack) / bbOf(t), 1)} bb</b><span>You're the first to play these cards. Your score appears when someone else does.</span></div>}
+    {others.length > 0 && <><h3>Full standings</h3><PlayerTypes names={res.players.map((p) => p.name)}><Board res={res} me={me.key} t={t} /></PlayerTypes></>}
     {others.length > 0 && <><h3>Same seat, same cards, same bots</h3>
       <ul className="same">{rows.map((r) => <li key={r.key} className={r === mine ? "me" : ""}><span>{r.name}</span><span className="chips">{r.chips.toLocaleString("en-US")}<small className={tone(r.chips - stack)}>{signed((r.chips - stack) / bbOf(t), 1)} bb</small></span>{r.s && <OrbitCell s={r.s} imps={onImps(me)} />}</li>)}</ul></>}
     <h3>Board by board, in chips</h3>
@@ -189,6 +190,6 @@ function GameScore({ t, res, me, o, warn, onBack, onNext }) {
         <Net h={h} seat={seat} />{others.length > 1 && <td className={tone(field(i))}>{signed(field(i))}</td>}{cols.map((r) => <Net key={r.key} h={r.st.results[i]} seat={seat} />)}</BoardRow>)}</tbody></table></div>
     {open != null && <HandSheet tables={tables} board={open} setBoard={setOpen} seat={seat} title={`Orbit ${o + 1}`} reveal={t.reveal || me.done} />}
     {dealsInOrbit(t, o) < st.n && <p className="note">This orbit has {dealsInOrbit(t, o)} {dealsInOrbit(t, o) === 1 ? "deal" : "deals"} instead of {st.n}, so it {onImps(me) ? "counts for less in your matchpoint score" : "counts for less in your final score"}.</p>}
-    {onNext && <button className="b green full" onClick={onNext}>{me.done ? "See the standings" : "Next orbit"}</button>}
+    {onNext && <button className="b green full stay" onClick={onNext}>{me.done ? "See the standings" : "Next orbit"}</button>}
   </Page>
 }

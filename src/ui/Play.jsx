@@ -152,7 +152,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
 
   if (scored) {
     const o = res.orbits[g], lastOne = g === res.orbits.length - 1 && res.done, S = F.stages[o.stage], cutNow = o.orbit === S.orbits - 1 && F.stages[o.stage + 1]
-    return <Page wide onBack={onExit} back="Back to the lobby" ask={ask}>{lostBar}{awayBar}<Score orb={o} me={me} t={{ ...t, stack: t.stack || 1000 }} format={F} reveal={reveal} next={next} left={wait} nextLabel={lastOne ? "See the final result" : cutNow ? (res.players[me].out ? "See how it ends" : `Start stage ${o.stage + 2}`) : "Next orbit"} />
+    return <Page wide onBack={onExit} back="Back to the lobby" ask={ask}>{lostBar}{awayBar}<Score all={res} orb={o} me={me} t={{ ...t, stack: t.stack || 1000 }} format={F} reveal={reveal} next={next} left={wait} nextLabel={lastOne ? "See the final result" : cutNow ? (res.players[me].out ? "See how it ends" : `Start stage ${o.stage + 2}`) : "Next orbit"} />
       {t.habits && !lastOne && <Plans read={(res.orbits[g + 1] || res.current)?.read} title="What the bots are doing about you now" />}</Page>
   }
   if (st.done) return <Page wide onBack={onExit} back="Back to the lobby" ask={ask}><h2>Orbit done</h2>{lostBar}{awayBar}<p className="sub">You finished on {st.chips[mySeat]} chips. Scores come up when every table has played these boards.</p><Waiting res={res} me={me} live={data.live} /><LookBack orbits={res.orbits} now={myOrbit(st, g, k, me)} me={me} reveal={reveal} /></Page>
