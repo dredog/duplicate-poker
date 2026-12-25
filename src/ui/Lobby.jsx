@@ -11,7 +11,7 @@ const Formats = ({ val, set }) => <div className="formats" role="radiogroup" ari
 export const Stacks = ({ val, set }) => <div className="pick"><span>Stack each orbit</span>{[400, 600, 1000].map((v) => <button key={v} className={"chip " + (v === val ? "on" : "")} aria-pressed={v === val} onClick={() => set(v)}>{v / 10} bb</button>)}</div>
 
 export default function Lobby({ name, setName, acct, onAccount, history, saved, onSolo, onResume, live, store, onOpen, onCreate, onAbout, onDefs, onStats, onMasterpoints, onAdmin, games, myGames, onGame, onNewGame, onCode, notice }) {
-  const [mode, setMode] = useState(""), [fmt, setFmt] = useState("standard"), [stack, setStack] = useState(1000), [show, setShow] = useState(false), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
+  const [mode, setMode] = useState(""), [fmt, setFmt] = useState("standard"), [stack, setStack] = useState(1000), [show, setShow] = useState(true), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
   const [title, setTitle] = useState(""), [when, setWhen] = useState("5"), [at, setAt] = useState("")
   const now = useNow(5000), r = rating(history), best = history.length ? Math.min(...history.map((h) => h.place)) : null
   const need = (f) => () => { if (!name.trim()) { setMsg("Enter a username first."); document.getElementById("name")?.focus(); return } setMsg(""); f() }

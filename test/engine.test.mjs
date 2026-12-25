@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { evaluate, rngFrom, shuffle, newDeck, handName, deal } from "../src/engine/cards.js"
 import { createOrbit, startHand, act, legal } from "../src/engine/orbit.js"
 import { decide, drawOuts, handPct } from "../src/engine/bots.js"
-import { compute, cutsIn, wholeField, FORMATS, runTable, boardsIn, actKey, openSeats, LATE } from "../src/engine/tournament.js"
+import { compute, cutsIn, wholeField, FORMATS, runTable, boardsIn, actKey, openSeats, LATE, awayState, showsTypes } from "../src/engine/tournament.js"
 import { TYPES, STANDIN, BOTS, typeName, drawTypes } from "../src/engine/profiles.js"
 import { CHARTS2, hands } from "../src/engine/charts.tournament.js"
 import { createHash } from "node:crypto"
@@ -160,4 +160,23 @@ test("moves and results from before a format change are left out", () => {
   const w = compute(t, slots, {}).current.tables.find((x) => x.run.waiting), old = w.key.slice(1); assert.equal(w.key[0], "n")
   assert.equal(compute(t, slots, { [old]: { [w.run.waiting.key]: "f" } }).current.tables.find((x) => x.run.waiting).run.waiting.key, w.run.waiting.key)
   assert.equal(savedResult({ result: { final: "{}" } }, t), null); assert.ok(savedResult({ nresult: { final: "{}" } }, t))
+})
+test("a replaced player is told at once, and coming back lets them play the very next orbit", () => {
+  const t = { id: "gone", seed: "gone", format: "open", bots: 2 }, slots = { 4: { name: "Ann", pid: "a", from: 0 }, 9: { name: "Bob", pid: "b", from: 0 } }, logs = {}, cache = {}
+  const step = (r, v) => { const x = r.current.tables.find((y) => y.run.waiting && (v !== "A" || y.run.waiting.id === 4)); (logs[x.key] ||= {})[x.run.waiting.key] = v; return compute(t, slots, logs, cache) }
+  let r = compute(t, slots, logs, cache); assert.equal(awayState(t, r, slots, 4), null)
+  while (!awayState(t, r, slots, 4)) r = step(r, r.current.tables.some((x) => x.run.waiting?.id === 4) ? "A" : "c")
+  assert.equal(r.g, 0); assert.deepEqual(awayState(t, r, slots, 4), { back: 0, can: true }); assert.equal(awayState(t, r, slots, 9), null)
+  const gone = { ...slots }
+  slots[4] = { ...slots[4], back: r.g + 1 }; r = compute(t, slots, logs, cache)
+  assert.deepEqual(awayState(t, r, slots, 4), { back: 1, can: true })
+  while (r.g === 0) r = step(r, "c")
+  assert.equal(awayState(t, r, slots, 4), null); assert.ok(!r.current.startAuto[4])
+  assert.deepEqual(awayState(t, compute(t, gone, logs, cache), gone, 4), { back: 0, can: true })
+  // In the last orbit there is nothing left to come back for.
+  let q = compute(t, gone, logs, cache); while (!q.done && q.g < 11) { const x = q.current.tables.find((y) => y.run.waiting); (logs[x.key] ||= {})[x.run.waiting.key] = "c"; q = compute(t, gone, logs, cache) }
+  assert.deepEqual(awayState(t, q, gone, 4), { back: 0, can: false })
+})
+test("bots' player types are shown unless that was turned off", () => {
+  assert.deepEqual([{}, { reveal: true }, { reveal: false }].map(showsTypes), [true, true, false])
 })
