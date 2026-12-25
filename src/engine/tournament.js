@@ -4,9 +4,10 @@ import { MOVES } from "./movements.js"
 import { rngFrom, shuffle } from "./cards.js"
 import { createOrbit, startHand, act } from "./orbit.js"
 import { decide } from "./bots.js"
-import { drawTypes, BOT_NAMES, BOTS, STANDIN } from "./profiles.js"
-import { crossImps, impPlaces, MISSED_IMPS } from "./imps.js"
-export { BOTS }
+import { drawTypes, BOT_NAMES, BOTS, PLANNED, STANDIN } from "./profiles.js"
+import { lineup, seatPeople } from "./draw.js"
+import { crossImps, sharedPlaces, byScore, mainScore, impsOf, IMPS, MISSED_IMPS } from "./imps.js"
+export { BOTS, IMPS }
 
 // Chips. New events carry bb: 2 for blinds of 1 and 2, with 200 chips as a full 100 bb stack. Events without
 // it were played with 5 and 10, and keep them so that their hands and results stay the same.
@@ -16,7 +17,7 @@ export const blinds = (t) => ({ sb: bbOf(t) / 2, bb: bbOf(t), ante: bbOf(t) })
 export const FORMATS = {
   standard: { name: "Standard", size: 18, stages: [{ tables: 3, seats: 6, orbits: 6 }, { tables: 2, seats: 5, orbits: 6 }] },
   open: { name: "No cut", size: 18, stages: [{ tables: 3, seats: 6, orbits: 12 }] },
-  short: { name: "Short", size: 18, stages: [{ tables: 3, seats: 6, orbits: 2 }, { tables: 2, seats: 5, orbits: 2 }] },
+  short: { name: "Short", size: 18, stages: [{ tables: 3, seats: 6, orbits: 4 }, { tables: 2, seats: 5, orbits: 4 }] },
   long: { name: "Long", size: 18, stages: [{ tables: 3, seats: 6, orbits: 8 }, { tables: 2, seats: 5, orbits: 8 }] },
   three: { name: "Three-stage", size: 28, stages: [{ tables: 4, seats: 7, orbits: 5 }, { tables: 3, seats: 6, orbits: 5 }, { tables: 2, seats: 5, orbits: 6 }] },
 }
@@ -32,13 +33,20 @@ export const LATE = { lastOrbit: 2, missedPct: 0.4 }
 // Late entry closes before the first cut, however short the stage is.
 export const lateUntil = (F) => Math.min(LATE.lastOrbit, F.stages.length > 1 ? F.stages[0].orbits - 1 : Infinity)
 
-// t: { id, seed, format, stack, bb, bots }. `bots` is the bot version, see profiles.js.  Every seat starts as a bot; people take seats over.
+// t: { id, seed, format, stack, bb, bots, imps }. `imps` is the IMP scale and whether IMPs decide places, see imps.js. `bots` is the bot version, see profiles.js.  Every seat starts as a bot; people take seats over.
 export function botField(t) {
   const n = FORMATS[t.format].size, r = rngFrom("field|" + t.seed), names = shuffle(BOT_NAMES.slice(), r), types = drawTypes(n, r, t.bots || 1)
   return Array.from({ length: n }, (_, i) => ({ name: names[i % names.length], type: types[i] }))
 }
+const movesFor = (S) => MOVES[`${S.tables}x${S.seats}x${S.orbits}`]
+const randomOrder = (t, stage, field) => shuffle(field.slice(), rngFrom(`seat|${t.seed}|${stage}`))
+// Free seats, in the order to hand them out. With the planned draw each newcomer gets the seat that is compared most with the people already in.
 export function openSeats(t, slots) {
   const n = FORMATS[t.format].size
+  if (t.bots >= PLANNED) {
+    const first = randomOrder(t, 0, Array.from({ length: n }, (_, i) => i))
+    return lineup(movesFor(FORMATS[t.format].stages[0])).map((x) => first[x]).filter((i) => !slots[i])
+  }
   return shuffle(Array.from({ length: n }, (_, i) => i), rngFrom("draw|" + t.seed)).filter((i) => !slots[i])
 }
 // `rev` sets a tournament's saved actions apart. Give a listed tournament a new one when its format changes, so that
@@ -80,11 +88,11 @@ export function runTable(spec, acts, startAuto) {
   return { st, auto, outs, done: true }
 }
 
-export function scoreSeat(chips, bb) { // one seat, one entry per table
+export function scoreSeat(chips, bb, scale = IMPS) { // one seat, one entry per table
   return chips.map((c, i) => {
     const others = chips.filter((_, j) => j !== i)
     const beat = others.filter((o) => c > o).length, tied = others.filter((o) => c === o).length
-    return { beat, tied, of: others.length, pct: (beat + tied / 2) / others.length, diff: (c - others.reduce((a, b) => a + b, 0) / others.length) / bb, imps: crossImps(c, others, bb) }
+    return { beat, tied, of: others.length, pct: (beat + tied / 2) / others.length, diff: (c - others.reduce((a, b) => a + b, 0) / others.length) / bb, imps: crossImps(c, others, bb, scale) }
   })
 }
 
@@ -99,14 +107,16 @@ export function awayState(t, res, slots, id) {
 }
 export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
   const F = FORMATS[t.format], bots = cache.bots || (cache.bots = botField(t))
-  const players = bots.map((b, id) => {
+  const main = mainScore(t), players = bots.map((b, id) => {
     const h = slots[id]
-    return { id, name: h ? h.name : b.name, human: !!h, pid: h ? h.pid : null, from: h ? h.from || 0 : null, type: b.type, bot: b, pct: [], diff: 0, imps: 0, out: null }
+    return { id, name: h ? h.name : b.name, human: !!h, pid: h ? h.pid : null, from: h ? h.from || 0 : null, type: b.type, bot: b, pct: [], diff: 0, imps: 0, impOrbits: [], main, out: null }
   })
   const orbits = []; let field = players.map((p) => p.id), g = 0, auto = {}, autoAt = {}
   for (let sI = 0; sI < F.stages.length; sI++) {
-    const S = F.stages[sI], mv = MOVES[`${S.tables}x${S.seats}x${S.orbits}`]
-    const seatOrder = shuffle(field.slice(), rngFrom(`seat|${t.seed}|${sI}`))
+    const S = F.stages[sI], mv = movesFor(S)
+    let seatOrder = randomOrder(t, sI, field)
+    // openSeats() plans the first stage. After a cut, the people still in are placed again.
+    if (sI && t.bots >= PLANNED) seatOrder = seatPeople(mv, seatOrder, (id) => players[id].human && players[id].from <= g)
     for (let o = 0; o < S.orbits; o++, g++) {
       const plan = mv[o].map((row) => row.map((x) => seatOrder[x])), base = { g, stage: sI, orbit: o, plan, S }
       // Back from being away: manual play resumes at the orbit named in the seat.
@@ -127,12 +137,12 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
       // Score each seat across the tables.
       cur.score = {}
       plan.forEach((row, s) => {
-        const chips = runs.map((r) => r.st.chips[s]), sc = scoreSeat(chips, bbOf(t))
+        const chips = runs.map((r) => r.st.chips[s]), sc = scoreSeat(chips, bbOf(t), impsOf(t))
         row.forEach((id, k) => {
           const p = players[id], missed = p.human && p.from > g
           const x = { ...sc[k], seat: s, table: k, chips: chips[k], missed }
           if (missed) { x.pct = LATE.missedPct; x.diff = 0; x.imps = MISSED_IMPS }
-          cur.score[id] = x; p.pct.push(x.pct); p.diff += x.diff; p.imps += x.imps
+          cur.score[id] = x; p.pct.push(x.pct); p.diff += x.diff; p.imps += x.imps; p.impOrbits.push(x.imps)
         })
       })
       const next = {}
@@ -142,16 +152,16 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
       orbits.push(cur)
     }
     const order = rank(players, field), keep = sI + 1 < F.stages.length ? F.stages[sI + 1].tables * F.stages[sI + 1].seats : 0
-    // IMP places compare only players who stopped at the same stage, because they played the same number of orbits.
-    const gone = order.slice(keep), byImps = impPlaces(gone.map((r) => r.imps))
-    gone.forEach((r, i) => { players[r.id].out = { stage: sI, place: keep + i + 1, impPlace: keep + byImps[i] } })
+    // Places by each score compare only players who stopped at the same stage, because they played the same number of orbits.
+    const gone = order.slice(keep), byImps = sharedPlaces(gone.map((r) => r.imps)), byPct = sharedPlaces(gone.map((r) => r.pct))
+    gone.forEach((r, i) => { players[r.id].out = { stage: sI, place: keep + i + 1, impPlace: keep + byImps[i], pctPlace: keep + byPct[i] } })
     field = order.slice(0, keep).map((r) => r.id)
   }
   const final = players.slice().sort((a, b) => a.out.place - b.out.place).map((p) => row(p, p.out.place))
   return { done: true, players, orbits, g, standings: final, stage: F.stages.length - 1, auto }
 }
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0)
-const row = (p, place) => ({ id: p.id, name: p.name, human: p.human, pid: p.pid, type: p.type, pct: avg(p.pct), diff: p.diff, imps: p.imps, impPlace: p.out ? p.out.impPlace : 0, n: p.pct.length, last: p.pct[p.pct.length - 1], place, out: p.out })
+const row = (p, place) => ({ id: p.id, name: p.name, human: p.human, pid: p.pid, type: p.type, pct: avg(p.pct), diff: p.diff, imps: p.imps, impPlace: p.out ? p.out.impPlace : 0, pctPlace: p.out ? p.out.pctPlace : 0, main: p.main, n: p.pct.length, last: p.pct[p.pct.length - 1], place, out: p.out })
 // The whole field, also while a later stage is played: those still in, then everyone who missed a cut.
 export const wholeField = (r) => (r.done ? r.standings : [...r.standings, ...r.players.filter((p) => p.out).sort((a, b) => a.out.place - b.out.place).map((p) => row(p, p.out.place))])
 // The whole field as it stood after the first `n` orbits: everyone ranked then, and below them anyone cut before that.
@@ -159,9 +169,9 @@ export function fieldAfter(r, n) {
   const rows = r.orbits[n - 1].standings, ranked = new Set(rows.map((x) => x.id))
   return [...rows, ...r.players.filter((p) => p.out && !ranked.has(p.id)).sort((a, b) => a.out.place - b.out.place).map((p) => row(p, p.out.place))]
 }
-// Highest average matchpoint score first. Ties go to the better total against the field in big blinds. IMPs get their own places.
+// Best first by the event's main score, see byScore. Each score also gets its own places, where equal scores share one.
 export function rank(players, field) {
-  const rs = field.map((id) => row(players[id], 0)).sort((a, b) => Math.round((b.pct - a.pct) * 1e9) || b.diff - a.diff || a.id - b.id)
-  const byImps = impPlaces(rs.map((r) => r.imps))
-  rs.forEach((r, i) => { r.place = i + 1; r.impPlace = byImps[i] }); return rs
+  const rs = field.map((id) => row(players[id], 0)); rs.sort((a, b) => byScore(a.main)(a, b) || a.id - b.id)
+  const byImps = sharedPlaces(rs.map((r) => r.imps)), byPct = sharedPlaces(rs.map((r) => r.pct))
+  rs.forEach((r, i) => { r.place = i + 1; r.impPlace = byImps[i]; r.pctPlace = byPct[i] }); return rs
 }

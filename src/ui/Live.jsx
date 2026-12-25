@@ -4,9 +4,11 @@ import { seatOf } from "../store/index.js"
 import { useFreshPage } from "../store/fresh.js"
 import { eventAwards, scale } from "../engine/masterpoints.js"
 import Play from "./Play.jsx"
+import { LookBack } from "./Hands.jsx"
 import { PlayerTypes, useTypeName } from "./PlayerTag.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
-import { Page, Countdown, clockTime, useNow, pct } from "./bits.jsx"
+import { Page, Countdown, clockTime, useNow, pct, onImps, impText } from "./bits.jsx"
+import { mainScore, MISSED_IMPS } from "../engine/imps.js"
 import { shape } from "./Lobby.jsx"
 import { AlertSwitch, useTurnAlerts } from "./Alerts.jsx"
 
@@ -48,7 +50,7 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
   if (t.bots > BOTS) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">This tournament needs the newest version of the game.</p><button className="b green full" onClick={() => location.reload()}>Reload the page</button></Page>
   if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || (slow || lost ? "The tournament can't be reached yet. Still trying." : "Loading…")}</p></Page>
   if (begun && mine != null) return <Play t={t} data={data} store={store} me={+mine} alerts={alerts(true)} onExit={onExit} onFinish={(r) => onFinish(t, r, +mine)} />
-  if (res && (watching || !canLate || full)) return <Page wide onBack={onExit}><h2>{t.name}</h2><p className="sub">{res.done ? "This tournament is over." : `Orbit ${g + 1} is being played. ${full ? "Every seat is taken." : "Entry has closed."}`}</p><Standings rows={wholeField(res)} awards={eventAwards(t, slots, res).rows} reveal={res.done || showsTypes(t)} cuts={cutLines(F, res.stage, res.done)} /></Page>
+  if (res && (watching || !canLate || full)) return <Page wide onBack={onExit}><h2>{t.name}</h2><p className="sub">{res.done ? "This tournament is over." : `Orbit ${g + 1} is being played. ${full ? "Every seat is taken." : "Entry has closed."}`}</p><Standings rows={wholeField(res)} awards={eventAwards(t, slots, res).rows} reveal={res.done || showsTypes(t)} cuts={cutLines(F, res.stage, res.done)} /><LookBack orbits={res.orbits} reveal={res.done || showsTypes(t)} /></Page>
   return <Page wide onBack={onExit}><div className="over">Live tournament</div><h2>{t.name}</h2>
     <div className="when">{begun ? <b>Under way, orbit {g + 1}</b> : now < t.startAt ? <><Countdown to={t.startAt} /><span>until {clockTime(t.startAt)}</span></> : <b>Starts when the first player sits down</b>}</div>
     <p className="sub">{shape(F)}. {boardsIn(F)} boards in all.{F.stages.length === 1 && " There is no cut, so everyone plays to the end."}</p>
@@ -56,7 +58,7 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
     {mine != null ? <div className="where in"><b>You're in.</b> Keep this page open, or come back before the start. Play begins by itself.{alerts()}</div>
       : store.readOnly ? <p className="note">You can watch here. To play, ask the owner to invite you as an Editor.</p>
         : <><button className="b green full" disabled={busy || full} onClick={enter}>{busy ? "Saving your seat…" : begun && any ? "Enter late" : "Take a seat"}</button>
-          <p className="note">{begun && any ? `You take over a bot's seat from orbit ${g + 2} and score ${pct(LATE.missedPct, 0)} of the possible matchpoints for ${g ? `each of the ${g + 1} orbits` : "the orbit"} you missed.` : `Can't make the start? You can join until orbit ${lateUntil(F)} is over.`}</p></>}
+          <p className="note">{begun && any ? `You take over a bot's seat from orbit ${g + 2} and score ${pct(LATE.missedPct, 0)}${onImps({ main: mainScore(t) }) ? ` of the possible matchpoints and ${impText(MISSED_IMPS, 0)}` : " of the possible matchpoints"} for ${g ? `each of the ${g + 1} orbits` : "the orbit"} you missed.` : `Can't make the start? You can join until orbit ${lateUntil(F)} is over.`}</p></>}
     {err && <p className="bad" role="alert">{err}</p>}
     {taken && <p className="bad" role="alert">{who.name} belongs to an account. If it's yours, <button className="link inline" onClick={onAccount}>sign in</button>. Otherwise go back and pick another username.</p>}
     <h3>{people.length} {people.length === 1 ? "player" : "players"} signed up. Bots fill the other {F.size - people.length} seats.</h3>

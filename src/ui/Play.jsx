@@ -9,8 +9,9 @@ import { eventAwards } from "../engine/masterpoints.js"
 import Rank, { StyleNote } from "./Rank.jsx"
 import Table, { BetControls } from "./Table.jsx"
 import Score from "./Score.jsx"
+import { LookBack } from "./Hands.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
-import { Page, playDing, playChips, signed, tone, ord, pct, mpNum, impText, useNow } from "./bits.jsx"
+import { Page, playDing, playChips, signed, tone, ord, pct, mpNum, impText, useNow, onImps } from "./bits.jsx"
 
 const CLOCK = 30, GRACE = 75, BREAK = 25     // seconds
 const findTable = (orb, me) => orb.tables.findIndex((x) => x.spec.seats.some((s) => s.id === me))
@@ -125,7 +126,7 @@ export default function Play({ t, data, store, me, alerts, onExit, onFinish }) {
   if (ended) return <Final res={res} slots={data.slots} me={me} t={t} F={F} onExit={onExit} />
   const outAt = res.players[me]?.out
   if (outAt && g > 0 && !(orb && k >= 0)) return <Page wide onBack={onExit} back="Leave">
-    <h2>You finished {ord(outAt.place)} of {F.size}</h2><p className="sub">The final stage is still being played. This list updates by itself.</p><Standings rows={wholeField(res)} me={me} reveal={reveal} cuts={cutLines(F, res.stage)} /></Page>
+    <h2>You finished {ord(outAt.place)} of {F.size}</h2><p className="sub">The final stage is still being played. This list updates by itself.</p><Standings rows={wholeField(res)} me={me} reveal={reveal} cuts={cutLines(F, res.stage)} /><LookBack orbits={res.orbits} me={me} reveal={reveal} /></Page>
 
   if (!orb || k < 0) return <Page wide onBack={onExit} back="Leave">
     <h2>{slot?.from > res.g ? `You're in from orbit ${slot.from + 1}` : "Waiting for the other tables"}</h2>{lostBar}{awayBar}
@@ -136,7 +137,7 @@ export default function Play({ t, data, store, me, alerts, onExit, onFinish }) {
     return <Page wide>{lostBar}{awayBar}<Score orb={o} me={me} t={{ ...t, stack: t.stack || 1000 }} format={F} reveal={reveal} next={next} left={wait} nextLabel={lastOne ? "See the final result" : cutNow ? (res.players[me].out ? "See how it ends" : `Start stage ${o.stage + 2}`) : "Next orbit"} />
       <button className="link" onClick={onExit}>← Leave and come back later</button></Page>
   }
-  if (st.done) return <Page wide onBack={onExit} back="Leave"><h2>Orbit done</h2>{lostBar}{awayBar}<p className="sub">You finished on {st.chips[mySeat]} chips. Scores come up when every table has played these boards.</p><Waiting res={res} me={me} /></Page>
+  if (st.done) return <Page wide onBack={onExit} back="Leave"><h2>Orbit done</h2>{lostBar}{awayBar}<p className="sub">You finished on {st.chips[mySeat]} chips. Scores come up when every table has played these boards.</p><Waiting res={res} me={me} /><LookBack orbits={res.orbits} me={me} reveal={reveal} /></Page>
 
   const S = F.stages[orb.stage], net = st.chips[mySeat] + (st.phase === "play" ? st.total[mySeat] : 0) - st.spec.stack, prev = g > 0 ? res.orbits[g - 1]?.standings.find((r) => r.id === me) : null
   const over = st.phase === "handOver", h = st.last
@@ -174,11 +175,17 @@ function Final({ res, slots, me, t, F, onExit }) {
   return <Page wide onBack={onExit} back="Back to the lobby">
     <div className="over">{t.name || F.name} · Final result</div>
     <h2>{my ? (my.place === 1 ? "You won the tournament" : `You finished ${ord(my.place)} of ${F.size}`) : `${res.standings[0].name} won`}</h2>
-    {my && <div className="big"><b>{pct(my.pct)}</b><span>overall score: your share of the possible matchpoints (MP), averaged over {my.n} orbits. 50% is an average score.</span><p className={"imp-line " + tone(my.imps)}>{impText(my.imps)}, {ord(my.impPlace)} by IMPs</p></div>}
-    {my && <h3>Your MP in each orbit</h3>}
-    {my && <div className="strip">{res.players[me].pct.map((p, i) => <span key={i} title={`Orbit ${i + 1}: ${mpNum({ pct: p, of: most[i] })} of ${most[i]} MP`}><i style={{ height: 6 + p * 44 }} className={p > .5 ? "up" : p < .5 ? "dn" : ""} /><small>{mpNum({ pct: p, of: most[i] })}</small></span>)}</div>}
-    {my && <p className="note">The most possible is {F.stages.length > 1 ? F.stages.slice(0, res.orbits[my.n - 1].stage + 1).map((s, i) => `${s.tables - 1} in each orbit of stage ${i + 1}`).join(" and ") : `${F.stages[0].tables - 1} in each orbit`}.</p>}
+    {my && (onImps(my) ? <><div className="big"><b className={tone(my.imps)}>{impText(my.imps)}</b><span>in total over {my.n} orbits. 0 is an average score.</span><p className="imp-line">{pct(my.pct)} of the possible matchpoints, {ord(my.pctPlace)} by matchpoints</p></div>
+      <h3>Your IMPs in each orbit</h3>
+      <div className="strip">{res.players[me].impOrbits.map((x, i) => <span key={i} title={`Orbit ${i + 1}: ${impText(x)}`}><i style={{ height: 28 + Math.max(-22, Math.min(22, x * 2)) }} className={tone(x)} /><small>{signed(x, res.players[me].impOrbits.length > 8 ? 0 : 1)}</small></span>)}</div></>
+      : <>
+      <div className="big"><b>{pct(my.pct)}</b><span>overall score: your share of the possible matchpoints (MP), averaged over {my.n} orbits. 50% is an average score.</span><p className={"imp-line " + tone(my.imps)}>{impText(my.imps)}, {ord(my.impPlace)} by IMPs</p></div>
+      <h3>Your MP in each orbit</h3>
+      <div className="strip">{res.players[me].pct.map((p, i) => <span key={i} title={`Orbit ${i + 1}: ${mpNum({ pct: p, of: most[i] })} of ${most[i]} MP`}><i style={{ height: 6 + p * 44 }} className={p > .5 ? "up" : p < .5 ? "dn" : ""} /><small>{mpNum({ pct: p, of: most[i] })}</small></span>)}</div>
+      <p className="note">The most possible is {F.stages.length > 1 ? F.stages.slice(0, res.orbits[my.n - 1].stage + 1).map((s, i) => `${s.tables - 1} in each orbit of stage ${i + 1}`).join(" and ") : `${F.stages[0].tables - 1} in each orbit`}.</p>
+      </>)}
     {won && <div className="where in">You earned <b>{won.mp.toFixed(2)} masterpoints</b>.{AWARDS.some((e) => e.id === t.id) ? "" : " They join your total once the result has been checked."}</div>}
+    <LookBack orbits={res.orbits} me={me} reveal />
     {t.official && my && !slots[me]?.uid && <p className="note">Masterpoints go to players with an account. Sign in before you take a seat next time to earn them.</p>}
     <Standings rows={res.standings} me={me} awards={awards} stats={stats} reveal cuts={cutLines(F, 0, true)} caption={F.stages.length > 1 ? "Players below a cut line keep the place they had when they missed it." : undefined} />
     <StyleNote />
