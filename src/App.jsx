@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { SCHEDULED } from "./schedule.js"
 import { sharedStore, localStore, box, whoAmI } from "./store/index.js"
 import { isGame, isCode, makeGame, newCode } from "./engine/games.js"
-import { openSeats, FORMATS, BOTS, BB, FULL } from "./engine/tournament.js"
+import { openSeats, FORMATS, BOTS, BB, FULL, IMPS } from "./engine/tournament.js"
 import Lobby from "./ui/Lobby.jsx"
 import Live from "./ui/Live.jsx"
 import Play from "./ui/Play.jsx"
@@ -44,7 +44,8 @@ export default function App() {
   const go = (v) => { setView(v); try { if (v.t) location.hash = v.t.id; else if (v.v === "about") location.hash = "about"; else if (location.hash) location.hash = "lobby" } catch { /* framed */ } scrollTo(0, 0) }
   const hash = location.hash.slice(1), linked = view.v === "lobby" && !view.seen && hash && live.find((t) => t.id === hash)
   useEffect(() => { if (linked && store && name.trim()) setView({ v: "live", t: linked }) }, [!!linked, !!store]) // eslint-disable-line
-  const lobby = () => go({ v: "lobby", seen: true }), account = () => go({ v: "account" })
+  const lobby = () => go({ v: "lobby", seen: true }), account = () => go({ v: "account", from: view })
+  const back = () => (view.from ? go(view.from) : lobby()) // to the page this one was opened from
 
   // Stand-alone games. This browser remembers the ones it has joined, so invite-only games stay on its list.
   const [myGames, setMyGames] = useState(() => box.get("dp.games", {})), [notice, setNotice] = useState("")
@@ -70,14 +71,14 @@ export default function App() {
 
   const startSolo = (opt) => {
     if (solo) localStore.drop(solo.t.id)
-    const t = { id: newId(), seed: newSeed(), name: "", live: false, bots: BOTS, bb: BB, ...opt }, me = openSeats(t, {})[0]
+    const t = { id: newId(), seed: newSeed(), name: "", live: false, bots: BOTS, bb: BB, imps: IMPS, ...opt }, me = openSeats(t, {})[0]
     localStore.save(t); localStore.claim(t.id, me, { name: name.trim(), pid: "me", from: 0 })
     const game = { t, me }; box.set("dp.solo", game); setSolo(game); go({ v: "solo" })
   }
   // One practice game is kept beside the ordinary game against bots.
   const startPractice = (known, habits) => { // habits: enough hands to show the player what the bots know
     if (drill) localStore.drop(drill.t.id)
-    const t = { id: newId(), seed: newSeed(), name: "Practice", live: false, bots: BOTS, bb: BB, format: "practice", stack: FULL, known, habits }
+    const t = { id: newId(), seed: newSeed(), name: "Practice", live: false, bots: BOTS, bb: BB, imps: IMPS, format: "practice", stack: FULL, known, habits }
     localStore.save(t); localStore.claim(t.id, 0, { name: name.trim(), pid: "me", from: 0 })
     const game = { t, me: 0 }; box.set("dp.practice", game); setDrill(game); go({ v: "drill" })
   }
@@ -85,20 +86,20 @@ export default function App() {
   const finish = useCallback((t, r, me) => {
     const mine = r.standings.find((x) => x.id === me); if (!mine) return
     const h = box.get("dp.history", []); if (h.some((x) => x.id === t.id)) return
-    const next = [{ id: t.id, name: t.name || FORMATS[t.format].name + " vs bots", date: Date.now(), place: mine.place, of: r.players.length, pct: mine.pct }, ...h].slice(0, 100)
+    const next = [{ id: t.id, name: t.name || FORMATS[t.format].name + " vs bots", date: Date.now(), place: mine.place, of: r.players.length, pct: mine.pct, imps: mine.imps, main: mine.main }, ...h].slice(0, 100)
     box.set("dp.history", next); setHistory(next)
     if (!t.live) { box.del("dp.solo"); setSolo((s) => (s ? { ...s, over: true } : s)) }
   }, [])
 
-  if (view.v === "about") return <About onBack={lobby} onDefs={() => go({ v: "defs" })} onMasterpoints={() => go({ v: "masterpoints" })} />
-  if (view.v === "defs") return <Definitions onBack={lobby} />
-  if (view.v === "coach") return <Coach name={name} onBack={lobby} onStats={() => go({ v: "stats" })} onPractice={() => go({ v: "practice" })} />
-  if (view.v === "practice") return <PracticeSetup name={name} onBack={lobby} onStart={startPractice} saved={drill && !drill.over} onResume={() => go({ v: "drill" })} />
+  if (view.v === "about") return <About onBack={lobby} onDefs={() => go({ v: "defs", from: view })} onMasterpoints={() => go({ v: "masterpoints", from: view })} />
+  if (view.v === "defs") return <Definitions onBack={back} />
+  if (view.v === "coach") return <Coach name={name} onBack={lobby} onStats={() => go({ v: "stats", from: view })} onPractice={() => go({ v: "practice", from: view })} />
+  if (view.v === "practice") return <PracticeSetup name={name} onBack={back} onStart={startPractice} saved={drill && !drill.over} onResume={() => go({ v: "drill" })} />
   if (view.v === "drill" && drill) return <Solo key={drill.t.id} game={drill} onFinish={endPractice} onExit={lobby} />
   if (view.v === "admin") return <Admin store={store} onBack={lobby} />
-  if (view.v === "masterpoints") return <Masterpoints store={store} acct={acct} onAccount={store?.auth && account} onBack={lobby} />
-  if (view.v === "stats") return <Stats name={name} onBack={lobby} />
-  if (view.v === "account" && store?.auth) return <Account auth={store.auth} acct={acct} guest={guest} onBack={lobby} />
+  if (view.v === "masterpoints") return <Masterpoints store={store} acct={acct} onAccount={store?.auth && account} onBack={back} />
+  if (view.v === "stats") return <Stats name={name} onBack={back} />
+  if (view.v === "account" && store?.auth) return <Account auth={store.auth} acct={acct} guest={guest} onBack={back} />
   if (view.v === "solo" && solo) return <Solo key={solo.t.id} game={solo} onFinish={finish} onExit={lobby} />
   if (view.v === "live" && store) return <Live key={view.t.id} t={view.t} store={store} who={who} onFinish={finish} onExit={lobby} onAccount={account} />
   if (view.v === "game" && store) return <Game key={view.t.id} t={view.t} store={store} who={who} setName={setName} onProgress={keepGame} onExit={lobby} onAccount={account} />
@@ -107,5 +108,5 @@ export default function App() {
   return <Lobby games={games} myGames={myGames} onGame={openGame} onNewGame={() => go({ v: "newgame" })} onCode={openCode} notice={notice} name={name} setName={setName} history={history} store={store} live={live} saved={solo && !solo.over ? solo.t : null} onResume={() => go({ v: "solo" })} onSolo={startSolo}
     acct={acct} onAccount={store?.auth && account}
     onOpen={(t) => go({ v: "live", t })} onAbout={() => go({ v: "about" })} onDefs={() => go({ v: "defs" })} onStats={() => go({ v: "stats" })} onMasterpoints={() => go({ v: "masterpoints" })} onPractice={() => go({ v: "practice" })} onCoach={() => go({ v: "coach" })} onAdmin={() => go({ v: "admin" })}
-    onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), bots: BOTS, bb: BB, ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />
+    onCreate={async (o) => { const t = { id: newId(), seed: newSeed(), by: name.trim(), bots: BOTS, bb: BB, imps: IMPS, ...o }; await store.create(t); go({ v: "live", t: { ...t, live: true } }) }} />
 }

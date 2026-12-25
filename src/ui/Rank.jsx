@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { fieldAfter, orbitsIn } from "../engine/tournament.js"
 import { eventStats } from "../engine/stats.js"
 import Standings, { cutLines } from "./Standings.jsx"
-import { ord, pct } from "./bits.jsx"
+import { ord, mainText } from "./bits.jsx"
 
 export const StyleNote = () => <p className="note">VPIP is the share of hands a player chose to put chips in before the flop. PFR is the share they raised before the flop. Both cover this event only, and can swing a lot over so few hands.</p>
 
 // My place in the bar above the table. Tapping it opens the overall standings over the table, while play goes on behind.
 export default function Rank({ mine, ...rest }) {
   const [open, setOpen] = useState(false)
-  return <><button className="rank" aria-haspopup="dialog" onClick={() => setOpen(true)}>{ord(mine.place)} · {pct(mine.pct)}<span aria-hidden="true"> ▾</span></button>
+  return <><button className="rank" aria-haspopup="dialog" onClick={() => setOpen(true)}>{ord(mine.place)} · {mainText(mine)}<span aria-hidden="true"> ▾</span></button>
     {open && <Sheet {...rest} onClose={() => setOpen(false)} />}</>
 }
 // Everything here is as of the last scored orbit, like the place that was tapped.

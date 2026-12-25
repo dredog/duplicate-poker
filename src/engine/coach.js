@@ -1,6 +1,6 @@
 // Player feedback. Two sources: how a player's stats differ from the Balanced bot's in this same game, and how
 // each board went against the other people and bots who held the same cards in the same seat.
-import { chart, handIndex } from "./bots.js"
+import { chart, chartsOf, handIndex } from "./bots.js"
 import { seatName } from "./orbit.js"
 import { BASELINE, BY_SIZE, USUAL } from "./baseline.js"
 
@@ -57,7 +57,7 @@ export function countSpots(c, h, s, v, bb) {
   const before = pre.slice(0, i).filter((x) => x.a !== "f"), me = at(s), my = pre[i]
   if (before.length > 1 || (before.length && (before[0].a !== "r" || before[0].to > 3 * bb)) || (!before.length && me === "BB")) return c
   const eff = Math.min(h.start[s], Math.max(...h.start.filter((_, j) => j !== s && !pre.slice(0, i).some((x) => x.s === j && x.a === "f")))) / bb
-  const ch = before.length ? chart(v, eff, "vsopen", me, at(before[0].s)) : chart(v, eff, "open", me); if (!ch) return c
+  const ch = before.length ? chart(chartsOf(v), eff, "vsopen", me, at(before[0].s)) : chart(chartsOf(v), eff, "open", me); if (!ch) return c
   const j = handIndex(h.hole[s]), r = ch.r[j], play = r + ch.c[j], d = before.length ? "d" : "o"
   if (play <= .02) add(d + "Loose", my.a !== "f")
   else if (play >= .95) add(d + "Tight", my.a === "f")

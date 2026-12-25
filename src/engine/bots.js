@@ -10,7 +10,8 @@ import { typeOf } from "./profiles.js"
 const val = (ch) => (ch.charCodeAt(0) - 65) / 20
 const parsed = { 1: {}, 2: {} }
 // v is the bot version the tournament was set up with (see profiles.js).
-const ver = (st) => (st.spec.bots >= 2 ? 2 : 1)
+export const chartsOf = (bots) => (bots >= 2 ? 2 : 1)
+const ver = (st) => chartsOf(st.spec.bots)
 export function chart(v, depth, spot, seat, opener) {
   // Below 13 bb there are opening charts only; the 20 bb charts answer everything else.
   if (v === 2 && depth < 13) { const c = lookup(2, 10, spot, seat, opener); if (c) return c }

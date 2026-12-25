@@ -49,7 +49,7 @@ for (let i = 0; i < 6; i++) {
 test("known player types get advice that fits them", () => {
   const tips = (k) => advise(seen[k].s, seen[k].c).map((a) => a.name + (a.d > 0 ? "+" : "-"))
   assert.ok(tips("station").includes("afq-") && tips("station").some((x) => ["fcb-", "late-", "wtsd+", "vpip+", "fsteal-"].includes(x)), tips("station"))
-  assert.ok(tips("maniac").includes("three+") && tips("maniac").some((x) => ["vpip+", "pfr+", "afq+"].includes(x)), tips("maniac"))
+  assert.ok(tips("maniac").includes("three+") && tips("maniac").some((x) => ["vpip+", "pfr+", "steal+", "afq+"].includes(x)), tips("maniac"))
   assert.ok(tips("nit").some((x) => ["vpip-", "pfr-", "fsteal+"].includes(x)), tips("nit"))
 })
 test("early stats are compared at the table sizes the player played", () => {
