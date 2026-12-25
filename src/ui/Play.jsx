@@ -10,13 +10,15 @@ import { eventAwards } from "../engine/masterpoints.js"
 import Rank, { StyleNote } from "./Rank.jsx"
 import Table, { BetControls } from "./Table.jsx"
 import Score from "./Score.jsx"
-import { LookBack } from "./Hands.jsx"
+import { LookBack, PastHands, myOrbit, scoredOrbit } from "./Hands.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
 import { Swings } from "./Coach.jsx"
 import { Plans, PracticeEnd } from "./Practice.jsx"
-import { Page, Back, playDing, playChips, signed, tone, ord, pct, mpNum, impText, useNow, onImps, leadText, leadTone } from "./bits.jsx"
+import { Page, Back, playDing, playChips, signed, tone, ord, pct, mpNum, impText, useNow, useHeld, NextUp, PAUSE, onImps, leadText, leadTone } from "./bits.jsx"
 
-const CLOCK = 30, GRACE = 75, BREAK = 25     // seconds
+// Seconds. GRACE is how long others wait before they act for a page that is gone: the clock, plus the time that page may
+// need to show the end of the last board, the pause after it and the bots' moves.
+const CLOCK = 30, GRACE = 55, BREAK = 25
 const findTable = (orb, me) => orb.tables.findIndex((x) => x.spec.seats.some((s) => s.id === me))
 
 export default function Play({ t, data, store, me, onExit, onFinish }) {
@@ -25,7 +27,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   const slot = data.slots[me], people = Object.keys(data.slots).length, live = !!t.live
   const clocked = live && people > 1
   const [g, setG] = useState(() => (res.done ? res.orbits.length : Math.max(res.g, slot?.from || 0)))
-  const run = useRef(null), fresh = useRef(true), [fast, setFast] = useState(false), [ack, setAck] = useState(false), [err, setErr] = useState("")
+  const run = useRef(null), fresh = useRef(true), [fast, setFast] = useState(false), [err, setErr] = useState("")
   const dataRef = useRef(data); dataRef.current = data
   const orb = g < res.orbits.length ? res.orbits[g] : res.current && res.g === g ? res.current : null
   const k = orb ? findTable(orb, me) : -1
@@ -52,12 +54,13 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
     if (ok !== true && run.current === r) { load(true); redraw() }
   }, [store, t.id, load, me])
 
-  // Keep the table moving: bots, other people's saved actions, next board.
+  // Keep the table moving: bots, other people's saved actions, and the next board after a pause to see the result.
+  const shown = useHeld(st?.phase === "handOver" ? `${R.key}h${st.hand}` : "", PAUSE)
   useEffect(() => {
     if (!st || st.done) return
     if (st.phase === "handOver") {
-      if (st.last.start[mySeat] > 0 && !ack) { if (!live) return; const i = setTimeout(() => setAck(true), 6000); return () => clearTimeout(i) }
-      const h = st.hand, i = setTimeout(() => { setAck(false); setFast(false); if (st.hand === h) startHand(st); redraw() }, 60); return () => clearTimeout(i)
+      if (st.last.start[mySeat] > 0 && !shown) return
+      const h = st.hand, i = setTimeout(() => { setFast(false); if (st.hand === h) startHand(st); redraw() }, 60); return () => clearTimeout(i)
     }
     // The table can move between drawing and this effect, so read it afresh and check again when the timer fires.
     const who = st.spec.seats[st.toAct], bot = isBot(who, R.auto), key = actKey(st), v = acts[key]
@@ -77,7 +80,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   // straight to where it is now, as a reload would, instead of playing out everything that was missed.
   useEffect(() => {
     if (!live || !(data.syncs > 1) || g >= res.g + (res.done ? 0 : 1)) return
-    const skip = () => { setAck(false); setFast(false); setErr("") }
+    const skip = () => { setFast(false); setErr("") }
     const cur = res.current, there = cur?.tables[findTable(cur, me)]?.run, gone = (r, outs, auto) => !!r && ((r.outs[me] || 0) > outs || (!!r.auto[me] && !auto))
     if (res.g > g + 1 || (res.g > g && (gone(there, 0, false)))) { skip(); fresh.current = true; run.current = null; setG(res.g); return }
     if (R && gone(orb.tables[k].run, R.outs[me] || 0, false)) { skip(); load(true); redraw() }
@@ -115,7 +118,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   const scored = !!(st?.done && res.orbits[g]), endAt = useRef(0)
   if (scored && !endAt.current) endAt.current = Date.now(); if (!scored) endAt.current = 0
   const wait = live && scored ? Math.max(0, BREAK - Math.floor((now - endAt.current) / 1000)) : null
-  const next = useCallback(() => { setAck(false); setFast(false); setG((x) => x + 1) }, [])
+  const next = useCallback(() => { setFast(false); setG((x) => x + 1) }, [])
   useEffect(() => { if (wait === 0) next() }, [wait === 0]) // eslint-disable-line
 
   // Player stats: saved when my table finishes an orbit, and again when the orbit is scored.
@@ -131,7 +134,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   const reveal = showsTypes(t) || res.done
   const away = awayState(t, res, data.slots, me)
   const awayBar = away && <div className="banner" role="status">{away.back ? `You're back from orbit ${away.back + 1}. Until then a bot is playing your seat.`
-    : <>Your clock ran out twice, so a bot is playing your seat{away.can ? "." : " for the rest of this last orbit."} {away.can && <button className="chip on" onClick={() => store.claim(t.id, me, { ...slot, back: res.g + 1 }).catch(() => setErr("Couldn't save that. Try again."))}>I'm back next orbit</button>}</>}</div>
+    : <>Your clock ran out twice, so a bot is playing your seat{away.can ? " until you say you're back." : " for the rest of this last orbit."} {away.can && <button className="chip on" onClick={() => store.claim(t.id, me, { ...slot, back: res.g + 1 }).catch(() => setErr("Couldn't save that. Try again."))}>I'm back next orbit</button>}</>}</div>
   // Going back never gives up the seat, but in a clocked tournament the clock runs on, so a stray tap has to be confirmed.
   const ask = clocked && !res.done ? { title: "Leave the table?", yes: "Leave for now", no: "Stay", children: "Your seat stays yours, and you can come back from the lobby. Your clock keeps running while you're away, and if it runs out twice in an orbit a bot plays for you." } : null
   const bar = <header className="bar"><Back onBack={onExit} label="Back to the lobby" ask={ask} /><span>{t.name || F.name}</span></header>
@@ -152,7 +155,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
     return <Page wide onBack={onExit} back="Back to the lobby" ask={ask}>{lostBar}{awayBar}<Score orb={o} me={me} t={{ ...t, stack: t.stack || 1000 }} format={F} reveal={reveal} next={next} left={wait} nextLabel={lastOne ? "See the final result" : cutNow ? (res.players[me].out ? "See how it ends" : `Start stage ${o.stage + 2}`) : "Next orbit"} />
       {t.habits && !lastOne && <Plans read={(res.orbits[g + 1] || res.current)?.read} title="What the bots are doing about you now" />}</Page>
   }
-  if (st.done) return <Page wide onBack={onExit} back="Back to the lobby" ask={ask}><h2>Orbit done</h2>{lostBar}{awayBar}<p className="sub">You finished on {st.chips[mySeat]} chips. Scores come up when every table has played these boards.</p><Waiting res={res} me={me} live={data.live} /><LookBack orbits={res.orbits} me={me} reveal={reveal} /></Page>
+  if (st.done) return <Page wide onBack={onExit} back="Back to the lobby" ask={ask}><h2>Orbit done</h2>{lostBar}{awayBar}<p className="sub">You finished on {st.chips[mySeat]} chips. Scores come up when every table has played these boards.</p><Waiting res={res} me={me} live={data.live} /><LookBack orbits={res.orbits} now={myOrbit(st, g, k, me)} me={me} reveal={reveal} /></Page>
 
   const S = F.stages[orb.stage], net = st.chips[mySeat] + (st.phase === "play" ? st.total[mySeat] : 0) - st.spec.stack, prev = g > 0 ? res.orbits[g - 1]?.standings.find((r) => r.id === me) : null
   const over = st.phase === "handOver", h = st.last
@@ -162,13 +165,14 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   const news = gone.filter((s) => told.current[g + "|" + s.id] === st.hand).map((s) => s.name)
   return <div className="play"><div className="top">{bar}
     <div className="info"><span>{F.stages.length > 1 && `Stage ${orb.stage + 1} · `}Orbit {orb.orbit + 1}/{S.orbits} · Board {st.hand + 1}/{S.seats}</span><span>Table {k + 1}</span>
-      <span>This orbit <b className={tone(net)}>{signed(net)}</b></span>{prev && <Rank res={res} g={g} stage={orb.stage} F={F} me={me} mine={prev} reveal={reveal} turn={mineNow} left={left} />}</div></div>
+      <span>This orbit <b className={tone(net)}>{signed(net)}</b></span>{prev && <Rank res={res} g={g} stage={orb.stage} F={F} me={me} mine={prev} reveal={reveal} turn={mineNow} left={left} />}
+      <PastHands orbits={() => [...res.orbits.slice(0, g).map((o) => scoredOrbit(o, me)), myOrbit(st, g, k, me)]} any={g > 0 || st.results.length > 0} reveal={reveal} turn={mineNow} left={left} /></div></div>
     {lostBar}{awayBar}{news.length > 0 && <div className="banner" role="status"><b>{news.join(" and ")}</b> ran out of time twice. A bot is playing {news.length > 1 ? "their seats" : "their seat"} now.</div>}{err && <div className="banner bad" role="alert">{err}</div>}
     <Table st={st} me={mySeat} auto={R.auto} reveal={reveal} />
     <div className={"dock" + (clocked ? " timed" : "")}>
       {over ? <div className="result"><div><b>{h.winners.map((w) => (w === mySeat ? "You" : st.spec.seats[w].name)).join(" and ") || "Nobody"}</b> {h.winners.length > 1 ? "split" : h.winners[0] === mySeat ? "win" : "wins"} {h.pot}{h.showdown ? ` with ${article(h.names[h.winners[0]])}` : ""}</div>
         <div className={"net " + tone(h.net[mySeat])}>{signed(h.net[mySeat])} this board</div>
-        {h.start[mySeat] > 0 && <button className="b green" autoFocus onClick={() => setAck(true)}>{st.hand + 1 >= S.seats ? "Score this orbit" : "Next board"}</button>}</div>
+        {h.start[mySeat] > 0 && <NextUp key={st.hand} last={st.hand + 1 >= S.seats} />}</div>
         : mineNow ? <BetControls st={st} onAct={move} left={left} />
           : st.start[mySeat] <= 0 ? <p className="sub">You're out of chips for this orbit. Everyone starts again with {st.spec.stack} next orbit.</p>
             : st.folded[mySeat] && !fast ? <button className="b slate" onClick={() => setFast(true)}>Skip to the result</button>
