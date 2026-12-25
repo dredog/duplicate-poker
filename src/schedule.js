@@ -11,13 +11,13 @@ const AMENDED = { cut10practice: { format: "short", rev: "q", reveal: true, bots
 export const amend = (t) => (t && AMENDED[t.id] ? { ...t, ...AMENDED[t.id] } : t)
 export const SCHEDULED = [
   { id: "dec24-10pm", name: "Christmas Eve Duplicate NL HoldEm Tournament", format: "open", rev: "n", stack: 1000, seed: "dec24-10pm-7f3a91", startAt: Date.UTC(2026, 11, 25, 3, 0), by: "", bots: 2 },
-  { id: "dec25-1015am", name: "Christmas Day Duplicate", format: "open", rev: "a", stack: 200, bb: 2, imps: 2, win: 1, bots: 5, seed: "dec25-1015am-b83e5d", startAt: Date.UTC(2026, 11, 25, 15, 15), by: "" },
+  { id: "dec25-1015am", name: "Christmas Day Duplicate", format: "cut12", rev: "b", stack: 200, bb: 2, imps: 2, win: 1, bots: 6, seed: "dec25-1015am-b83e5d", startAt: Date.UTC(2026, 11, 25, 15, 35), by: "" },
 ]
 
 // The daily tournament, at 10 PM Eastern. It runs only if somebody signs up, and closes if nobody has half an hour after the start.
 // To change it, add a line that starts on a later day. A line that has been played must stay as it is.
 const DAILY = [
-  { from: "2026-12-25", name: "Daily 10 PM Duplicate", format: "open", rev: "d", stack: 200, bb: 2, imps: 2, win: 1, bots: 5 },
+  { from: "2026-12-25", name: "Daily 10 PM Duplicate", format: "open", rev: "e", stack: 200, bb: 2, imps: 2, win: 1, bots: 6 },
 ]
 const DAY = 864e5, HOUR = 36e5, dayOf = (ms) => new Date(ms).toISOString().slice(0, 10)
 const eastern = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" })

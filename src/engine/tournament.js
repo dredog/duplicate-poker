@@ -5,6 +5,7 @@ import { rngFrom, shuffle } from "./cards.js"
 import { createOrbit, startHand, act } from "./orbit.js"
 import { decide } from "./bots.js"
 import { drawTypes, BOT_NAMES, BOTS, PLANNED, STANDIN } from "./profiles.js"
+import { readsFor, newRecord, record } from "./balanced.js"
 import { lineup, seatPeople } from "./draw.js"
 import { against, mergeRead, PRACTICE, practiceField, practicePlan } from "./exploit.js"
 import { emptyStats, countHand } from "./stats.js"
@@ -17,17 +18,18 @@ export { BOTS, IMPS, WIN_BONUS }
 export const BB = 2, STACKS = [40, 60, 100].map((n) => n * BB), FULL = 100 * BB
 export const bbOf = (t) => t.bb || 10
 export const blinds = (t) => ({ sb: bbOf(t) / 2, bb: bbOf(t), ante: bbOf(t) })
-// The ones marked old can't be chosen any more. They stay because tournaments were played with them.
+// Players can't choose the ones marked event, which are for listed tournaments, or old. The old ones stay because tournaments were played with them.
 export const FORMATS = {
   open: { name: "Standard", size: 18, stages: [{ tables: 3, seats: 6, orbits: 12 }] },
   sprint: { name: "Short", size: 18, stages: [{ tables: 3, seats: 6, orbits: 9 }] },
+  cut12: { event: true, name: "Standard with a cut", size: 18, stages: [{ tables: 3, seats: 6, orbits: 6 }, { tables: 2, seats: 6, orbits: 6 }] },
   extended: { name: "Extended", size: 24, stages: [{ tables: 3, seats: 8, orbits: 7 }, { tables: 2, seats: 8, orbits: 7 }] },
   standard: { old: true, name: "66 boards", size: 18, stages: [{ tables: 3, seats: 6, orbits: 6 }, { tables: 2, seats: 5, orbits: 6 }] },
   short: { old: true, name: "44 boards", size: 18, stages: [{ tables: 3, seats: 6, orbits: 4 }, { tables: 2, seats: 5, orbits: 4 }] },
   long: { old: true, name: "88 boards", size: 18, stages: [{ tables: 3, seats: 6, orbits: 8 }, { tables: 2, seats: 5, orbits: 8 }] },
   three: { old: true, name: "Three-stage", size: 28, stages: [{ tables: 4, seats: 7, orbits: 5 }, { tables: 3, seats: 6, orbits: 5 }, { tables: 2, seats: 5, orbits: 6 }] },
 }
-export const CHOICES = Object.fromEntries(Object.entries(FORMATS).filter(([, f]) => !f.old))
+export const CHOICES = Object.fromEntries(Object.entries(FORMATS).filter(([, f]) => !f.old && !f.event))
 export const formatOf = (t) => (t.format === "practice" ? PRACTICE : FORMATS[t.format])
 export const boardsIn = (f) => f.stages.reduce((a, s) => a + s.orbits * s.seats, 0)
 // Where each cut falls: one entry for every stage after the first, with the number of players who go through.
@@ -161,6 +163,8 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
   const orbits = []; let field = players.map((p) => p.id).filter((id) => !F.fixed || id % 6 === 0), g = 0, auto = {}, autoAt = {}
   // In practice, what the opponents know grows after every orbit with what the player just did.
   const now = F.fixed ? [emptyStats(), emptyCoach()] : null
+  // From version 6 the Balanced bots learn how people play, and how bots play whose types are hidden, from finished orbits.
+  const learns = t.bots >= 6 && !F.fixed, shown = showsTypes(t), seen = {}
   for (let sI = 0; sI < F.stages.length; sI++) {
     const S = F.stages[sI], mv = movesFor(S)
     let seatOrder = randomOrder(t, sI, field)
@@ -175,15 +179,17 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
       for (let k = 0; k < S.tables; k++) {
         const seats = plan.map((row) => { const p = players[row[k]], human = p.human && p.from <= g; return { id: p.id, name: human ? p.name : p.bot.name, type: p.type, human } })
         const spec = { key: `${t.seed}|${g}`, seats, stack: t.stack || 1000, ...blinds(t), hands: S.seats, bots: t.bots || 1 }
+        if (learns) spec.reads = readsFor(seats, { shown, auto, seen })
         if (read) spec.foe = { id: k * S.seats, read, against }
         const acts = logs[tableKey(g, k, t.rev)] || {}
-        const sig = seats.map((s) => s.id + (s.human ? (auto[s.id] ? "a" : "h") : "b")).join() + (seats.some((s) => s.human && !auto[s.id]) ? JSON.stringify(acts) : "")
+        const sig = seats.map((s) => s.id + (s.human ? (auto[s.id] ? "a" : "h") : "b")).join() + (seats.some((s) => s.human && !auto[s.id]) ? JSON.stringify(acts) : "") + (learns ? JSON.stringify(seats.map((s) => (s.human || !shown ? spec.reads[s.id] : 0))) : "")
         const ck = tableKey(g, k); let hit = cache[ck]
         if (!hit || hit.sig !== sig) hit = cache[ck] = { sig, run: runTable(spec, acts, auto), spec }
         tables.push(hit); runs.push(hit.run)
       }
       const cur = { ...base, tables: tables.map((x, k) => ({ key: tableKey(g, k, t.rev), spec: x.spec, run: x.run })), startAuto: { ...auto }, read }
       if (!runs.every((r) => r.done)) return { done: false, current: cur, players, orbits, field, g, stage: sI, orbit: o, auto, standings: rank(players, field) }
+      if (learns) for (const { spec, run } of tables) spec.seats.forEach((p, s) => { if (p.human || !shown) for (const h of run.st.results) record((seen[p.id] = seen[p.id] || newRecord()), h, s, spec) })
       // Score each seat across the tables.
       cur.score = {}
       plan.forEach((row, s) => {

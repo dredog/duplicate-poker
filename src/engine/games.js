@@ -4,6 +4,7 @@
 import { rngFrom, shuffle } from "./cards.js"
 import { createOrbit, startHand, act } from "./orbit.js"
 import { drawTypes, BOT_NAMES, BOTS } from "./profiles.js"
+import { readsFor } from "./balanced.js"
 import { countHand, emptyStats, userKey } from "./stats.js"
 import { countBoard, emptyCoach } from "./coach.js"
 import { sharedPlaces, byScore, mainScore, impsOf, winOf, IMPS, WIN_BONUS } from "./imps.js"
@@ -27,7 +28,9 @@ export const dealsInOrbit = (t, o) => Math.min(GAME_SEATS, t.deals - o * GAME_SE
 // Seats are redrawn every orbit, the same way at every player's table.
 export function gameSpec(t, o) {
   const all = [{ id: "me", name: "You", type: "balanced", human: true }, ...t.opponents.map((b, i) => ({ id: i, name: b.name, type: b.type, human: false }))]
-  return { key: `${t.seed}|${o}`, seats: shuffle(all, rngFrom(`seat|${t.seed}|${o}`)), stack: t.stack, ...blinds(t), hands: dealsInOrbit(t, o), bots: t.bots }
+  // Everyone in a game meets the same bots, so these never learn from the person playing.
+  const reads = t.bots >= 6 ? { reads: readsFor(all, { shown: t.reveal !== false }) } : {}
+  return { key: `${t.seed}|${o}`, seats: shuffle(all, rngFrom(`seat|${t.seed}|${o}`)), stack: t.stack, ...blinds(t), hands: dealsInOrbit(t, o), bots: t.bots, ...reads }
 }
 export const mySeatIn = (st) => st.spec.seats.findIndex((s) => s.human)
 
