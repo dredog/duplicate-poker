@@ -1,7 +1,8 @@
 // Official tournaments, always listed and shown first on the front page. Times are UTC. Add a line to schedule another one.
 // Official tournaments award masterpoints. Add level: "special" to a line to double them.
+// Give a new line the current BOTS number from src/engine/profiles.js as `bots`, and never change it on a line people have signed up for.
 // Keep past ones listed until their masterpoints are recorded (npm run award).
-// New ones need stack: 200, bb: 2, bots: 2, imps: 2. A line without bb plays with blinds of 5 and 10, and one without imps
+// New ones need stack: 200, bb: 2, imps: 2. A line without bb plays with blinds of 5 and 10, and one without imps
 // is scored on the first IMP scale. Don't add either to an event that has been played.
 // 10 PM Eastern on Dec 24, 2026 is 03:00 UTC on Dec 25.
 // Changes to tournaments that are already saved, since a saved one can't be edited. A new format needs a rev, so that
