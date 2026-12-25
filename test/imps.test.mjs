@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { toImps, crossImps, sharedPlaces, byScore, IMP_OVER, IMPS, MISSED_IMPS } from "../src/engine/imps.js"
+import { toImps, crossImps, sharedPlaces, byScore, IMP_OVER, IMPS, MISSED_IMPS, WIN_BONUS, missedImps } from "../src/engine/imps.js"
 import { compute, scoreSeat, openSeats, wholeField, FORMATS } from "../src/engine/tournament.js"
 import { makeGame } from "../src/engine/games.js"
 import { packResult, savedResult } from "../src/engine/result.js"
@@ -73,4 +73,20 @@ test("a missed orbit costs the same IMPs whatever the cards did, and places duri
   assert.equal(r.players[id].imps, 2 * MISSED_IMPS)
   const later = wholeField(compute(t, {}, {}, {}, 8)); assert.equal(later.length, 18); assert.ok(later.every((p) => p.impPlace >= 1))
   assert.ok(later.slice(10).every((p) => p.impPlace > 10))
+})
+test("the win bonus counts each win and loss once, whatever the gap", () => {
+  assert.equal(crossImps(201, [200, 201], 2, IMPS, 3), 1.5)   // half a big blind ahead of one, level with the other
+  assert.equal(crossImps(200, [180, 260], 2, IMPS, 3), ((4 + 3) - (8 + 3)) / 2)   // 10 bb ahead of one, 30 bb behind the other
+  assert.equal(crossImps(200, [180, 260], 2, IMPS, 5), ((4 + 5) - (8 + 5)) / 2)
+  assert.equal(missedImps(0), MISSED_IMPS); assert.equal(missedImps(5), MISSED_IMPS - 1)
+  assert.equal(makeGame({ id: "ABCDEF", seed: "g", deals: 6, stack: 200 }).win, WIN_BONUS)
+})
+test("only events saved with a win bonus get one, and it decides places with the IMPs", () => {
+  const t = { id: "w", seed: "bonus", format: "open", stack: 200, bb: 2, bots: 4, imps: IMPS }, plain = compute(t, {}, {}), won = compute({ ...t, win: 3 }, {}, {})
+  assert.deepEqual(compute({ ...t, win: 0 }, {}, {}).standings, plain.standings)
+  plain.orbits.forEach((o, i) => { for (const id in o.score) { const a = o.score[id], b = won.orbits[i].score[id], lost = a.of - a.beat - a.tied; assert.equal(a.pct, b.pct); assert.ok(Math.abs(b.imps - a.imps - 3 * (a.beat - lost) / a.of) < 1e-9) } })
+  won.standings.forEach((p, i) => { if (i) assert.ok(won.standings[i - 1].imps >= p.imps - 1e-9) })
+  assert.notDeepEqual(won.standings.map((p) => p.id), plain.standings.map((p) => p.id))
+  const id = openSeats(t, {})[0], late = { [id]: { name: "Late", pid: "x", from: 2 } }
+  assert.ok(Math.abs(compute({ ...t, win: 3 }, late, {}, {}, 2).players[id].imps - 2 * missedImps(3)) < 1e-9)
 })

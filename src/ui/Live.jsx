@@ -8,7 +8,7 @@ import { LookBack } from "./Hands.jsx"
 import { PlayerTypes, useTypeName } from "./PlayerTag.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
 import { Page, Ask, Countdown, clockTime, useNow, pct, onImps, impText } from "./bits.jsx"
-import { mainScore, MISSED_IMPS } from "../engine/imps.js"
+import { mainScore, missedImps, winOf } from "../engine/imps.js"
 import { shape } from "./Lobby.jsx"
 
 // A live tournament: sign-up before the start, late entry early on, watching after that.
@@ -58,7 +58,7 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
     {mine != null ? <div className="where in"><b>You're in.</b> Keep this page open, or come back before the start. Play begins by itself.</div>
       : store.readOnly ? <p className="note">You can watch here. To play, ask the owner to invite you as an Editor.</p>
         : <><button className="b green full" disabled={busy || full} onClick={enter}>{busy ? "Saving your seat…" : begun && any ? "Enter late" : "Take a seat"}</button>
-          <p className="note">{begun && any ? `You take over a bot's seat from orbit ${g + 2} and score ${pct(LATE.missedPct, 0)}${onImps({ main: mainScore(t) }) ? ` of the possible matchpoints and ${impText(MISSED_IMPS, 0)}` : " of the possible matchpoints"} for ${g ? `each of the ${g + 1} orbits` : "the orbit"} you missed.` : `Can't make the start? You can join until orbit ${lateUntil(F)} is over.`}</p></>}
+          <p className="note">{begun && any ? `You take over a bot's seat from orbit ${g + 2} and score ${pct(LATE.missedPct, 0)}${onImps({ main: mainScore(t) }) ? ` of the possible matchpoints and ${impText(missedImps(winOf(t)))}` : " of the possible matchpoints"} for ${g ? `each of the ${g + 1} orbits` : "the orbit"} you missed.` : `Can't make the start? You can join until orbit ${lateUntil(F)} is over.`}</p></>}
     {err && <p className="bad" role="alert">{err}</p>}
     {taken && <p className="bad" role="alert">{who.name} belongs to an account. If it's yours, <button className="link inline" onClick={onAccount}>sign in</button>. Otherwise go back and pick another username.</p>}
     <h3>{people.length} {people.length === 1 ? "player" : "players"} signed up. Bots fill the other {F.size - people.length} seats.</h3>

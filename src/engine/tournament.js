@@ -9,8 +9,8 @@ import { lineup, seatPeople } from "./draw.js"
 import { against, mergeRead, PRACTICE, practiceField, practicePlan } from "./exploit.js"
 import { emptyStats, countHand } from "./stats.js"
 import { emptyCoach, countSpots, readOf } from "./coach.js"
-import { crossImps, sharedPlaces, byScore, mainScore, impsOf, IMPS, MISSED_IMPS } from "./imps.js"
-export { BOTS, IMPS }
+import { crossImps, sharedPlaces, byScore, mainScore, impsOf, winOf, missedImps, IMPS, WIN_BONUS } from "./imps.js"
+export { BOTS, IMPS, WIN_BONUS }
 
 // Chips. New events carry bb: 2 for blinds of 1 and 2, with 200 chips as a full 100 bb stack. Events without
 // it were played with 5 and 10, and keep them so that their hands and results stay the same.
@@ -41,7 +41,7 @@ export const LATE = { lastOrbit: 2, missedPct: 0.4 }
 // Late entry closes before the first cut, however short the stage is.
 export const lateUntil = (F) => Math.min(LATE.lastOrbit, F.stages.length > 1 ? F.stages[0].orbits - 1 : Infinity)
 
-// t: { id, seed, format, stack, bb, bots, imps }. `imps` is the IMP scale and whether IMPs decide places, see imps.js. `bots` is the bot version, see profiles.js.  Every seat starts as a bot; people take seats over.
+// t: { id, seed, format, stack, bb, bots, imps, win }. `imps` is the IMP scale and whether IMPs decide places, and `win` the win bonus, see imps.js. `bots` is the bot version, see profiles.js.  Every seat starts as a bot; people take seats over.
 export function botField(t) {
   const n = formatOf(t).size, r = rngFrom("field|" + t.seed), names = shuffle(BOT_NAMES.slice(), r)
   if (t.format === "practice") return practiceField(names)
@@ -99,11 +99,11 @@ export function runTable(spec, acts, startAuto) {
   return { st, auto, outs, done: true }
 }
 
-export function scoreSeat(chips, bb, scale = IMPS) { // one seat, one entry per table
+export function scoreSeat(chips, bb, scale = IMPS, win = 0) { // one seat, one entry per table
   return chips.map((c, i) => {
     const others = chips.filter((_, j) => j !== i)
     const beat = others.filter((o) => c > o).length, tied = others.filter((o) => c === o).length
-    return { beat, tied, of: others.length, pct: (beat + tied / 2) / others.length, diff: (c - others.reduce((a, b) => a + b, 0) / others.length) / bb, imps: crossImps(c, others, bb, scale) }
+    return { beat, tied, of: others.length, pct: (beat + tied / 2) / others.length, diff: (c - others.reduce((a, b) => a + b, 0) / others.length) / bb, imps: crossImps(c, others, bb, scale, win) }
   })
 }
 
@@ -187,11 +187,11 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
       // Score each seat across the tables.
       cur.score = {}
       plan.forEach((row, s) => {
-        const chips = runs.map((r) => r.st.chips[s]), sc = scoreSeat(chips, bbOf(t), impsOf(t))
+        const chips = runs.map((r) => r.st.chips[s]), sc = scoreSeat(chips, bbOf(t), impsOf(t), winOf(t))
         row.forEach((id, k) => {
           const p = players[id], missed = p.human && p.from > g
           const x = { ...sc[k], seat: s, table: k, chips: chips[k], missed }
-          if (missed) { x.pct = LATE.missedPct; x.diff = 0; x.imps = MISSED_IMPS }
+          if (missed) { x.pct = LATE.missedPct; x.diff = 0; x.imps = missedImps(winOf(t)) }
           cur.score[id] = x; p.pct.push(x.pct); p.diff += x.diff; p.imps += x.imps; p.impOrbits.push(x.imps)
         })
       })

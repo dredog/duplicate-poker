@@ -1,6 +1,7 @@
 import { bbOf } from "../engine/tournament.js"
 import { typeName } from "../engine/profiles.js"
 import { OrbitBoards } from "./Hands.jsx"
+import { winOf } from "../engine/imps.js"
 import { signed, pct, mpText, tone, ord, impText, onImps } from "./bits.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
 
@@ -19,7 +20,7 @@ export default function Score({ orb, me, t, format, next, nextLabel, left, revea
   const rows = plan.map((id, k) => ({ id, k, name: orb.tables[k].spec.seats[seat].name, type: orb.tables[k].spec.seats[seat], chips: res[k].chips[seat] })).sort((a, b) => b.chips - a.chips)
   const S = format.stages[orb.stage]
   const lastOrbit = orb.orbit === S.orbits - 1, nx = format.stages[orb.stage + 1], keep = nx ? nx.tables * nx.seats : 0
-  const st = orb.standings, my = st.find((r) => r.id === me), through = keep && my.place <= keep, imps = onImps(my)
+  const st = orb.standings, my = st.find((r) => r.id === me), through = keep && my.place <= keep, imps = onImps(my), win = winOf(t)
   return <>
     <div className="over">{t.name || format.name}{format.stages.length > 1 && ` · Stage ${orb.stage + 1} of ${format.stages.length}`}</div>
     <h2>Orbit {orb.orbit + 1} of {S.orbits}</h2>
@@ -40,7 +41,7 @@ export default function Score({ orb, me, t, format, next, nextLabel, left, revea
     </div>
     <button className="b green full" onClick={next}>{nextLabel}{left != null ? ` (${left})` : ""}</button>
     <details open={lastOrbit}><summary>Full standings</summary><Standings rows={st} me={me} cuts={cutLines(format, orb.stage)} reveal={reveal} /></details>
-    {imps ? <p className="note">Each comparison in your seat is worth up to 24 IMPs, more for a bigger lead. Their average is your score for the orbit, orbits add up, and the total decides places{format.stages.length > 1 && " and the cut"}. MP are matchpoints, a second score: 1 for each player in your seat you beat, ½ for each tie, shown overall as a share of the most possible. They split ties in IMPs. “vs field” is big blinds won compared with the others in your seat.</p>
+    {imps ? <p className="note">Each comparison in your seat is worth up to 24 IMPs, more for a bigger lead{win > 0 && `, plus ${win} if you finished ahead or minus ${win} if behind`}. Their average is your score for the orbit, orbits add up, and the total decides places{format.stages.length > 1 && " and the cut"}. MP are matchpoints, a second score: 1 for each player in your seat you beat, ½ for each tie, shown overall as a share of the most possible. They split ties in IMPs. “vs field” is big blinds won compared with the others in your seat.</p>
       : <p className="note">MP are matchpoints: 1 for each player in your seat you beat, ½ for each tie. The overall score is a percentage: your share of the possible MP in each orbit, averaged over every orbit so far. Ties are split by “vs field”: big blinds won compared with the others in your seat. IMPs are a second score, added up over every orbit; they don't change places{format.stages.length > 1 && " or the cut"}.</p>}
   </>
 }
