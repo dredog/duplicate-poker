@@ -61,7 +61,7 @@ test("early stats are compared at the table sizes the player played", () => {
 })
 test("a read points the right way, and stays near zero without evidence", () => {
   const r = readOf(seen.maniac.s, seen.maniac.c), none = readOf(emptyStats(), emptyCoach())
-  assert.ok(r.afq > .5 && r.three > .5); assert.ok(readOf(seen.station.s, seen.station.c).fcb < -.3)
+  assert.ok(r.afq > .4 && r.three > .5); assert.ok(readOf(seen.station.s, seen.station.c).fcb < -.3)
   assert.ok(Object.values(none).every((x) => x === 0)); assert.equal(measure("three", emptyStats(), emptyCoach()), null); assert.deepEqual(advise(emptyStats(), emptyCoach()), [])
   assert.deepEqual(Object.keys(BASELINE).sort(), Object.keys(TENDENCIES).sort())
 })

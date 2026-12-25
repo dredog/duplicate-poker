@@ -1,4 +1,4 @@
-import { bbOf } from "../engine/tournament.js"
+import { bbOf, FULL } from "../engine/tournament.js"
 import { useEffect, useState } from "react"
 import { GAME_SEATS, MIN_DEALS, MAX_DEALS, orbitCount, dealsInOrbit } from "../engine/games.js"
 import { Page } from "./bits.jsx"
