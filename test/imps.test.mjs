@@ -4,6 +4,7 @@ import { toImps, crossImps, sharedPlaces, byScore, IMP_OVER, IMPS, MISSED_IMPS, 
 import { compute, scoreSeat, openSeats, wholeField, FORMATS } from "../src/engine/tournament.js"
 import { makeGame } from "../src/engine/games.js"
 import { packResult, savedResult } from "../src/engine/result.js"
+import { dailyOn } from "../src/schedule.js"
 
 test("the scale starts and ends where it should, and every number of IMPs can come up", () => {
   for (const [bb, n] of [[0, 0], [.5, 0], [1, 0], [1.01, 1], [3, 1], [3.01, 2], [5.5, 2], [5.51, 3], [10, 4], [25, 7], [50, 11], [100, 16], [184, 22], [184.5, 23], [199.5, 23], [200, 24], [700, 24]]) {
@@ -80,6 +81,7 @@ test("the win bonus counts each win and loss once, whatever the gap", () => {
   assert.equal(crossImps(200, [180, 260], 2, IMPS, 5), ((4 + 5) - (8 + 5)) / 2)
   assert.equal(missedImps(0), MISSED_IMPS); assert.equal(missedImps(5), MISSED_IMPS - 1)
   assert.equal(makeGame({ id: "ABCDEF", seed: "g", deals: 6, stack: 200 }).win, WIN_BONUS)
+  assert.equal(dailyOn("2026-12-25").win, 3)   // played with this, so it must not change afterwards
 })
 test("only events saved with a win bonus get one, and it decides places with the IMPs", () => {
   const t = { id: "w", seed: "bonus", format: "open", stack: 200, bb: 2, bots: 4, imps: IMPS }, plain = compute(t, {}, {}), won = compute({ ...t, win: 3 }, {}, {})
