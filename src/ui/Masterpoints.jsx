@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { AWARDS } from "../awards.data.js"
-import { MP, RANKS, LEVELS, scale, totals, rankOf } from "../engine/masterpoints.js"
+import { MP, RANKS, scale, totals, rankOf } from "../engine/masterpoints.js"
 import { FORMATS } from "../engine/tournament.js"
 import { userKey } from "../engine/stats.js"
 import { waitingAwards } from "../store/masterpoints.js"
@@ -26,10 +26,10 @@ export default function Masterpoints({ store, acct, onAccount, onBack }) {
       {e.rows.length ? <ul className="same">{e.rows.map((r) => <li key={r.user}><span>{r.name}</span><span>{ord(r.place)} of {e.of}</span><span>{mps(r.mp)}</span></li>)}</ul> : <p>No player with an account finished in a paid place.</p>}</details>)}
     {!events.length && <p className="sub">None awarded yet. The next official tournament is the first chance to earn some.</p>}
     <h3>How they are awarded</h3>
-    <p className="note">Official tournaments award masterpoints much as a bridge club does. First place earns {mps(MP.perTable)} for every four players, up to {mps(MP.max)}, and {LEVELS.special === 2 ? "double" : `${LEVELS.special} times that`} in special events. The top {pct(MP.depth, 0)} of the field are paid.</p>
-    <p className="note">Bots never earn masterpoints, but they do hold their places. A bot, or a player without an account, adds a quarter as much to an event's value as a player with an account. You must also play at least half of your orbits yourself.</p>
-    <div className="scroll"><table><thead><tr><th className="l">{F.size}-player event</th>{scale(F.size, 1).map((_, i) => <th key={i}>{ord(i + 1)}</th>)}</tr></thead>
-      <tbody>{[2, 6, 12, F.size].map((n) => <tr key={n}><td className="l">{n} with accounts</td>{scale(F.size, n).map((x, i) => <td key={i}>{mps(x)}</td>)}</tr>)}</tbody></table></div>
+    <p className="note">In an official tournament, first place earns {MP.perPlayer === 1 ? "1 masterpoint" : `${MP.perPlayer} masterpoints`} for every person who plays. Each place down to {ord(MP.steep)} earns {pct(MP.step, 0)} of the place above it, and each one after that {pct(MP.later, 0)}. The top {pct(MP.depth, 0)} of the field are paid.</p>
+    <p className="note">Bots add nothing to an event's value and never earn masterpoints, but they do hold their places. People without an account add to the value but can't earn any. You must also play at least half of your orbits yourself.</p>
+    <div className="scroll"><table><thead><tr><th className="l">{F.size} seats</th>{scale(F.size, 1).map((_, i) => <th key={i}>{ord(i + 1)}</th>)}</tr></thead>
+      <tbody>{[2, 5, 10, F.size].map((n) => <tr key={n}><td className="l">{n} people</td>{scale(F.size, n).map((x, i) => <td key={i}>{mps(x)}</td>)}</tr>)}</tbody></table></div>
     <p className="note">Tournaments set up by players, stand-alone games and games against bots don't award any.</p>
     <h3>Ranks</h3>
     <ul className="same">{RANKS.map(([n, name]) => <li key={name}><span>{name}</span><span /><span>{n}</span></li>)}</ul>
