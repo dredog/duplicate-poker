@@ -37,7 +37,7 @@ export default function About({ onBack, onMasterpoints }) {
     <p>In a {F.name.toLowerCase()} tournament, {F.size} players play {orbitsIn(F)} orbits at {F.stages[0].tables} tables of {F.stages[0].seats}, which is {boardsIn(F)} deals. Everyone plays to the end, and is compared with every other player at least once. In an {long.name.toLowerCase()} one, {long.size} players play {first.orbits} orbits at {first.tables} tables of {first.seats}, and the top {cut.at} play {last.orbits} more at {last.tables} tables of {last.seats}. The number of deals is fixed, and blinds never go up.</p>
     <div className="scroll"><table><thead><tr><th className="l">Tournament</th><th>Players</th><th>Cut to</th><th>Orbits</th><th>Deals</th></tr></thead>
       <tbody>{Object.values(CHOICES).map((f) => <tr key={f.name}><td className="l">{f.name}</td><td>{f.size}</td><td>{cutsIn(f).map((c) => c.at).join(", then ") || "no cut"}</td><td>{orbitsIn(f)}</td><td>{boardsIn(f)}</td></tr>)}</tbody></table></div>
-    <p>There is an official tournament every day at 10 PM Eastern. It runs if at least one person signs up.</p>
+    <p>There is an official tournament every day at 10 PM Eastern, with 72 deals and a cut to 12 halfway. It runs if at least one person signs up.</p>
     <p>Bots take any seats left empty. In a live tournament you have 30 seconds to act. You can join late until orbit {LATE.lastOrbit} is over, and each orbit you missed scores {impText(MISSED_IMPS, 0)} and {pct(LATE.missedPct, 0)} of the possible matchpoints, {signed(late.pts, 1)} points in all with three tables.</p>
 
     <h3>The scoring</h3>
