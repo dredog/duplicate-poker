@@ -5,7 +5,7 @@ import fs from "node:fs"
 import { rngFrom, shuffle } from "../src/engine/cards.js"
 import { MOVES } from "../src/engine/movements.js"
 // [tables, seats per table, orbits]
-const SHAPES = [[3, 6, 6], [2, 5, 6], [3, 6, 8], [2, 5, 8], [4, 7, 5], [3, 6, 5], [3, 6, 2], [2, 5, 2]]
+const SHAPES = [[3, 6, 6], [2, 5, 6], [3, 6, 8], [2, 5, 8], [4, 7, 5], [3, 6, 5], [3, 6, 4], [2, 5, 4]]
 // One-stage shapes with enough orbits for everyone to be compared with everyone else.
 const COVER = [[3, 6, 12]]
 const IT = 250000, W = 14
