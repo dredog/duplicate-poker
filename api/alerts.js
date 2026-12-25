@@ -65,6 +65,8 @@ const ID = /^[\w-]{1,60}$/, TABLE = /^\w{0,10}o\d{1,2}t\d$/, TURN = /^h\d{1,2}_\
 const seatOk = (s) => Number.isInteger(s) && s >= 0 && s < 100
 
 async function turn(k, { t, seat, table, key, left }) {
+  const id = [t, seat, table, key].join("|")
+  if (sent.has(id)) return "already sent"
   if (left) await new Promise((r) => setTimeout(r, LEFT_WAIT))
   const [slot, log, event] = await Promise.all([read(`tourneys/${t}/slots/${seat}`), read(`tourneys/${t}/logs/${table}`),
     SCHEDULED.find((x) => x.id === t) || read(`tourneys/${t}`).then((d) => d && amend({ id: t, name: d.name?.stringValue, startAt: num(d.startAt) }))])
@@ -74,7 +76,6 @@ async function turn(k, { t, seat, table, key, left }) {
   if (log?.acts?.mapValue?.fields?.[key]) return "already played"
   const to = unseal(k, slot.push.stringValue)
   if (!to || to.t !== t || to.seat !== seat || !goodSub(to.sub)) return "no address"
-  const id = [t, seat, table, key].join("|")
   if (!once(id)) return "already sent"
   const first = /o0t\d$/.test(table) && /^h0_[0-4]$/.test(key) // nobody acts twice in the first five actions
   const req = generateRequestDetails(to.sub, JSON.stringify({

@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { createECDH, randomBytes, createHash } from "node:crypto"
 import ece from "http_ece"
+import { alertsDue } from "../src/engine/alerts.js"
 import { tableKey } from "../src/engine/tournament.js"
 import { keys, seal, unseal, goodSub, GET, POST } from "../api/alerts.js"
 
@@ -74,4 +75,18 @@ test("events whose saved actions carry a prefix get alerts too", async () => {
 test("a refused alert can be tried again, and nonsense is turned away", async () => {
   const ask = await game({ t: "tg" }); refuse = 500; assert.equal((await post(ask)).result, "refused"); refuse = 0; assert.equal((await post(ask)).result, "sent")
   for (const bad of [{ ...ask, t: "../x" }, { ...ask, seat: "3" }, { ...ask, table: "result" }, { ...ask, key: "x" }, { op: "seal", t: "a", seat: 1, sub: { endpoint: "https://evil.com" } }, null, []]) assert.equal((await post(bad)).status, 400)
+})
+
+// Who asks. Seat 0 (Ann) and seat 6 (Bob) sit alone at tables 0 and 1, seat 7 (Cat) with Bob.
+const table = (key, ids, id, turn) => ({ key, spec: { seats: ids.map((i) => ({ id: i })) }, run: { waiting: turn && { id, key: turn } } })
+const gone = { push: "x", hid: 5 }, who = { push: "x", hid: 0 }
+test("a page asks for its own table, for one it helps, and for the start of an orbit elsewhere", () => {
+  const res = { current: { tables: [table("o1t0", [0, 1], 0, "h2_3"), table("o1t1", [6, 7], 6, "h0_1")] } }, all = { 0: gone, 6: who, 7: {} }
+  const ask = (...a) => alertsDue(res, ...a).map((d) => [d.seat, d.after])
+  assert.deepEqual(ask(all, 0, true, ["o1t0"], 9e5), [[0, 300]], "her own page, still running in the background")
+  assert.deepEqual(ask(all, 6, false, ["o1t1", "o1t0"], 9e5), [[0, 300]], "the page that helps out at her table asks at once")
+  assert.deepEqual(ask(all, 7, false, ["o1t1"], 9e5), [], "a page that doesn't follow her table can't know")
+  assert.equal(ask(all, 7, false, ["o1t1"], 1000).length, 1, "but it knows whose turn starts the orbit")
+  assert.deepEqual(ask({ ...all, 6: gone }, 7, false, ["o1t1"], 9e5), [[6, 300]], "someone at the same table asks at once")
+  assert.deepEqual(ask({ 0: who, 6: who, 7: {} }, 7, false, null, 0), [], "nobody is away")
 })

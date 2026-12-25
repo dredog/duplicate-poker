@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { compute, wholeField, openSeats, botField, FORMATS, LATE, lateUntil, BOTS, boardsIn, showsTypes } from "../engine/tournament.js"
+import { compute, tablesToFollow, wholeField, openSeats, botField, FORMATS, LATE, lateUntil, BOTS, boardsIn, showsTypes } from "../engine/tournament.js"
 import { seatOf } from "../store/index.js"
 import { useFreshPage } from "../store/fresh.js"
 import { eventAwards, scale } from "../engine/masterpoints.js"
@@ -20,9 +20,11 @@ export default function Live(props) {
 }
 function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
   const [data, setData] = useState(null), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [slow, setSlow] = useState(false), [watching, setWatching] = useState(false), [taken, setTaken] = useState(false), [lost, setLost] = useState(false), [quitting, setQuitting] = useState(false)
+  const pids = useRef(who.pids); pids.current = who.pids
   useEffect(() => {
     const i = setTimeout(() => setSlow(true), 10000)
-    const off = store.watch(t.id, (d) => { clearTimeout(i); setSlow(false); setLost(false); setData(d) }, () => setLost(true))
+    const seen = {}, want = (d) => tablesToFollow(t, d.slots, d.logs, +Object.keys(d.slots).find((i) => pids.current.includes(d.slots[i].pid)), seen)
+    const off = store.watch(t.id, (d) => { clearTimeout(i); setSlow(false); setLost(false); setData(d) }, () => setLost(true), want)
     return () => { clearTimeout(i); off() }
   }, [t.id, store])
   const now = useNow(1000), F = FORMATS[t.format], cache = useRef({})
