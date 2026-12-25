@@ -14,7 +14,7 @@ your stack is compared with the players who sat in your seat, with your cards, a
 
 - Changing the format of a listed tournament? Give its line in `src/schedule.js` a new `rev`, so moves from pages opened earlier are kept apart.
 - Every table in a stage has the same number of players. The size changes only between stages.
-- Stacks reset every orbit and carry from board to board inside it. Blinds are 5 and 10, plus a 10 big blind ante.
+- Stacks reset every orbit and carry from board to board inside it. Blinds are 1 and 2, plus a 2 big blind ante, and a full stack is 200. Events saved without a `bb` field were played with 5, 10 and 1,000 and keep those chips.
 - **Matchpoints (MP)** are what an orbit earns: 1 for each player in your seat you beat, ½ for each tie. Every orbit result is shown in MP.
 - **Overall score** is a percentage: your share of the possible MP in each orbit, averaged over all orbits, earlier stages included, so every orbit counts the same. Ties go to "vs field", your big blinds won against the average of the others in your seat.
 - **IMPs** are a second score, shown beside matchpoints with the place they would give. They never decide places, cuts or masterpoints. Each comparison in your seat becomes 0 to 16 International Match Points (2 bb is 1, 100 bb is 13, 150 bb is 16), the average is your orbit score, and orbits add up. The scale is in `src/engine/imps.js`.
