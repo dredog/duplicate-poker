@@ -117,7 +117,7 @@ export function statRecord(t, res, id, now) {
   const p = res.players[id], c = playerStats(res, id)
   return {
     id: `${t.id}_${id}`, user: userKey(p.name), name: p.name, game: t.id, title: t.name || "", live: !!t.live, at: now,
-    orbits: p.pct.length, pct: p.pct.reduce((a, b) => a + b, 0), place: p.out ? p.out.place : 0, of: res.players.length, ...c,
+    orbits: p.pct.length, pct: p.pct.reduce((a, b) => a + b, 0), place: p.out ? p.out.place : 0, of: res.players.length, main: p.main, imps: p.imps, ...(p.pts != null ? { pts: p.pts } : {}), ...c,
   }
 }
 // Is record `a` further along than `b`? A finished tournament is never replaced.
@@ -127,6 +127,9 @@ export const isNewer = (a, b) => !b || (!b.place && a.hands >= b.hands && a.orbi
 // score still changes while others play it. A record saved again with no new hands keeps the date it had.
 export const playedAt = (r) => r.last || r.at
 export const keepDate = (rec, old) => ({ ...rec, last: old && old.hands >= rec.hands ? Math.min(playedAt(old), playedAt(rec)) : playedAt(rec) })
+// The finished tournaments among a player's records, newest first, for the front page.
+export const pastEvents = (rows) => rows.filter((r) => r.place > 0 && r.orbits > 0).sort((a, b) => playedAt(b) - playedAt(a))
+  .map((r) => ({ id: r.game, name: r.title || "Against bots", date: playedAt(r), place: r.place, of: r.of, pct: r.pct / r.orbits, main: r.main || "pct", imps: r.imps || 0, ...(r.pts != null ? { pts: r.pts } : {}) }))
 // The time ranges stats can be shown for, in months. 0 is all time. Events show a player's last month.
 export const RANGES = [1, 2, 3, 6, 12, 0], EVENT_MONTHS = 1
 // The same day and time `months` earlier, or the last day of that month where it is shorter.
