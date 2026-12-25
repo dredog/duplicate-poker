@@ -9,6 +9,7 @@ import { eventAwards } from "../engine/masterpoints.js"
 import Rank, { StyleNote } from "./Rank.jsx"
 import Table, { BetControls } from "./Table.jsx"
 import Score from "./Score.jsx"
+import { LookBack } from "./Hands.jsx"
 import Standings, { cutLines } from "./Standings.jsx"
 import { Page, Back, playDing, playChips, signed, tone, ord, pct, mpNum, impText, useNow, onImps } from "./bits.jsx"
 
@@ -127,7 +128,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
   if (ended) return <Final res={res} slots={data.slots} me={me} t={t} F={F} onExit={onExit} />
   const outAt = res.players[me]?.out
   if (outAt && g > 0 && !(orb && k >= 0)) return <Page wide onBack={onExit} back="Back to the lobby">
-    <h2>You finished {ord(outAt.place)} of {F.size}</h2><p className="sub">The final stage is still being played. This list updates by itself.</p><Standings rows={wholeField(res)} me={me} reveal={reveal} cuts={cutLines(F, res.stage)} /></Page>
+    <h2>You finished {ord(outAt.place)} of {F.size}</h2><p className="sub">The final stage is still being played. This list updates by itself.</p><Standings rows={wholeField(res)} me={me} reveal={reveal} cuts={cutLines(F, res.stage)} /><LookBack orbits={res.orbits} me={me} reveal={reveal} /></Page>
 
   if (!orb || k < 0) return <Page wide onBack={onExit} back="Back to the lobby" ask={ask}>
     <h2>{slot?.from > res.g ? `You're in from orbit ${slot.from + 1}` : "Waiting for the other tables"}</h2>{lostBar}{awayBar}
@@ -137,7 +138,7 @@ export default function Play({ t, data, store, me, onExit, onFinish }) {
     const o = res.orbits[g], lastOne = g === res.orbits.length - 1 && res.done, S = F.stages[o.stage], cutNow = o.orbit === S.orbits - 1 && F.stages[o.stage + 1]
     return <Page wide onBack={onExit} back="Back to the lobby" ask={ask}>{lostBar}{awayBar}<Score orb={o} me={me} t={{ ...t, stack: t.stack || 1000 }} format={F} reveal={reveal} next={next} left={wait} nextLabel={lastOne ? "See the final result" : cutNow ? (res.players[me].out ? "See how it ends" : `Start stage ${o.stage + 2}`) : "Next orbit"} /></Page>
   }
-  if (st.done) return <Page wide onBack={onExit} back="Back to the lobby" ask={ask}><h2>Orbit done</h2>{lostBar}{awayBar}<p className="sub">You finished on {st.chips[mySeat]} chips. Scores come up when every table has played these boards.</p><Waiting res={res} me={me} /></Page>
+  if (st.done) return <Page wide onBack={onExit} back="Back to the lobby" ask={ask}><h2>Orbit done</h2>{lostBar}{awayBar}<p className="sub">You finished on {st.chips[mySeat]} chips. Scores come up when every table has played these boards.</p><Waiting res={res} me={me} /><LookBack orbits={res.orbits} me={me} reveal={reveal} /></Page>
 
   const S = F.stages[orb.stage], net = st.chips[mySeat] + (st.phase === "play" ? st.total[mySeat] : 0) - st.spec.stack, prev = g > 0 ? res.orbits[g - 1]?.standings.find((r) => r.id === me) : null
   const over = st.phase === "handOver", h = st.last
@@ -185,6 +186,7 @@ function Final({ res, slots, me, t, F, onExit }) {
       <p className="note">The most possible is {F.stages.length > 1 ? F.stages.slice(0, res.orbits[my.n - 1].stage + 1).map((s, i) => `${s.tables - 1} in each orbit of stage ${i + 1}`).join(" and ") : `${F.stages[0].tables - 1} in each orbit`}.</p>
       </>)}
     {won && <div className="where in">You earned <b>{won.mp.toFixed(2)} masterpoints</b>.{AWARDS.some((e) => e.id === t.id) ? "" : " They join your total once the result has been checked."}</div>}
+    <LookBack orbits={res.orbits} me={me} reveal />
     {t.official && my && !slots[me]?.uid && <p className="note">Masterpoints go to players with an account. Sign in before you take a seat next time to earn them.</p>}
     <Standings rows={res.standings} me={me} awards={awards} stats={stats} reveal cuts={cutLines(F, 0, true)} caption={F.stages.length > 1 ? "Players below a cut line keep the place they had when they missed it." : undefined} />
     <StyleNote />

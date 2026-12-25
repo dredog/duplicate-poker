@@ -18,6 +18,7 @@ your stack is compared with the players who sat in your seat, with your cards, a
 - **IMPs** decide places, cuts and masterpoints. Each comparison in your seat becomes 0 to 24 International Match Points (over 1 bb is 1, 100 bb is 16, 200 bb or more is 24), the average is your orbit score, and orbits add up, earlier stages included. The scale is in `src/engine/imps.js`.
 - **Matchpoints (MP)** are a second score: 1 for each player in your seat you beat, ½ for each tie. Overall they are a percentage, your share of the possible MP in each orbit averaged over all orbits. They split ties in IMPs, and after them "vs field", your big blinds won against the average of the others in your seat.
 - Events saved without an `imps` field were decided by matchpoints on an earlier 16-step IMP scale, and still are.
+- **Looking back at hands:** tap a board on the orbit result, or under "Look back at every hand" on the final result, to see all the cards and what each table did with them. Only finished orbits can be opened, so nobody sees cards they could still have to play.
 - Bots fill every seat nobody takes.
 - **Seat draw:** people get the starting seats that put them in the same seat at different tables most often, so they are compared with each other and not only with bots. The rotation itself doesn't change. Late entrants get the best seat left, and people are placed again after each cut. This applies to tournaments with `bots: 3` or later; earlier ones keep their random draw. See `src/engine/draw.js`.
 - **Late entry:** until orbit 2 is over, a newcomer takes over a bot's seat at the next orbit break and scores −1 IMP and 40% of the possible MP for each orbit missed. The numbers are `LATE` in `src/engine/tournament.js` and `MISSED_IMPS` in `src/engine/imps.js`.
@@ -108,6 +109,7 @@ is for friendly games, not for prizes.
 - `src/engine/games.js` stand-alone games: same bots for everyone, replay and scoring
 - `src/engine/draw.js` which starting seats people get
 - `src/engine/movements.js` who sits where, made by `scripts/make-movements.mjs`
+- `src/engine/hands.js` a finished board street by street, for looking back
 - `src/engine/stats.js` what each player stat counts
 - `src/store/` saving: browser only, Firebase, or claude.ai
 - `src/ui/` screens

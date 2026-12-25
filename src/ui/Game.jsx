@@ -7,11 +7,12 @@ import { replay, gameSpec, scoreGame, gameStats, mySeatIn, dealsInOrbit, mergeLo
 import { seatOf } from "../store/index.js"
 import { saveStats } from "../store/stats.js"
 import { PlayerTypes, useTypeName } from "./PlayerTag.jsx"
+import { HandSheet, BoardRow, Net } from "./Hands.jsx"
 import Table, { BetControls } from "./Table.jsx"
 import { orbitsText } from "./Games.jsx"
 import { ScoreHeads, ScoreCells } from "./Standings.jsx"
 import { OrbitScore, OrbitCell } from "./Score.jsx"
-import { Page, Back, MiniCards, playDing, playChips, signed, tone, ord, pct, mpText, impText, onImps, mainText } from "./bits.jsx"
+import { Page, Back, playDing, playChips, signed, tone, ord, pct, mpText, impText, onImps, mainText } from "./bits.jsx"
 
 const why = (e) => e.message || e.code || "no connection"
 
@@ -165,6 +166,8 @@ function GameScore({ t, res, me, o, warn, onBack, onNext }) {
   const s = me.scores[o], st = me.runs[o], seat = mySeatIn(st), stack = t.stack
   const rows = res.players.filter((p) => p.ended > o).map((p) => ({ key: p.key, name: p.key === me.key ? "You" : p.name, st: p.runs[o], chips: p.runs[o].chips[seat], s: p.scores[o] })).sort((a, b) => b.chips - a.chips)
   const mine = rows.find((r) => r.key === me.key), others = rows.filter((r) => r !== mine), cols = others.slice(0, 4)
+  const [open, setOpen] = useState(null), all = [mine, ...others]
+  const tables = all.map((r) => ({ key: r.key, label: r === mine ? "Your table" : `${r.name}'s table`, spec: r.st.spec, results: r.st.results, names: r.st.spec.seats.map((x) => (x.human ? r.name : x.name)) }))
   const field = (i) => others.reduce((a, r) => a + r.st.results[i].net[seat], 0) / others.length
   return <Page wide onBack={onBack} back="Back to the game">
     <div className="over">{t.name}</div><h2>Orbit {o + 1} of {res.orbits}</h2>{warn}
@@ -173,11 +176,12 @@ function GameScore({ t, res, me, o, warn, onBack, onNext }) {
     {others.length > 0 && <><h3>Same seat, same cards, same bots</h3>
       <ul className="same">{rows.map((r) => <li key={r.key} className={r === mine ? "me" : ""}><span>{r.name}</span><span className="chips">{r.chips.toLocaleString("en-US")}<small className={tone(r.chips - stack)}>{signed((r.chips - stack) / bbOf(t), 1)} bb</small></span>{r.s && <OrbitCell s={r.s} imps={onImps(me)} />}</li>)}</ul></>}
     <h3>Board by board, in chips</h3>
+    <p className="note">Tap a board to see how {others.length ? "everyone" : "you"} played it.</p>
     <div className="scroll"><table className="boards"><thead><tr><th>Your cards</th><th>Seat</th><th>You</th>{others.length > 1 && <th>Average</th>}{cols.map((r) => <th key={r.key}>{r.name}</th>)}</tr></thead>
-      <tbody>{st.results.map((h, i) => <tr key={i}><td><MiniCards cs={h.hole[seat]} /></td><td>{seatName((seat - h.btn + st.n) % st.n, st.n)}</td>
-        <Net h={h} seat={seat} />{others.length > 1 && <td className={tone(field(i))}>{signed(field(i))}</td>}{cols.map((r) => <Net key={r.key} h={r.st.results[i]} seat={seat} />)}</tr>)}</tbody></table></div>
+      <tbody>{st.results.map((h, i) => <BoardRow key={i} i={i} cards={h.hole[seat]} onOpen={setOpen}><td>{seatName((seat - h.btn + st.n) % st.n, st.n)}</td>
+        <Net h={h} seat={seat} />{others.length > 1 && <td className={tone(field(i))}>{signed(field(i))}</td>}{cols.map((r) => <Net key={r.key} h={r.st.results[i]} seat={seat} />)}</BoardRow>)}</tbody></table></div>
+    {open != null && <HandSheet tables={tables} board={open} setBoard={setOpen} seat={seat} title={`Orbit ${o + 1}`} reveal={t.reveal || me.done} />}
     {dealsInOrbit(t, o) < st.n && <p className="note">This orbit has {dealsInOrbit(t, o)} {dealsInOrbit(t, o) === 1 ? "deal" : "deals"} instead of {st.n}, so it {onImps(me) ? "counts for less in your matchpoint score" : "counts for less in your final score"}.</p>}
     {onNext && <button className="b green full" onClick={onNext}>{me.done ? "See the standings" : "Next orbit"}</button>}
   </Page>
 }
-const Net = ({ h, seat }) => <td className={tone(h.net[seat])}>{h.start[seat] <= 0 ? "out" : signed(h.net[seat])}</td>
