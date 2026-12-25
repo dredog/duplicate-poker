@@ -1,8 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createOrbit, act } from "../src/engine/orbit.js"
-import { runTable, compute, openSeats } from "../src/engine/tournament.js"
-import { countHand, emptyStats, addStats, statValue, statRecord, playerStats, userKey, isNewer, playerType, TAG_HANDS } from "../src/engine/stats.js"
+import { runTable, compute, openSeats, fieldAfter, wholeField } from "../src/engine/tournament.js"
+import { countHand, emptyStats, addStats, statValue, statRecord, playerStats, eventStats, userKey, isNewer, playerType, TAG_HANDS } from "../src/engine/stats.js"
 
 // Six seats, button in seat 0, so seat 1 is SB, 2 is BB, 3 acts first, 5 is CO.
 const spec = (key = "k", human) => ({ key, seats: Array.from({ length: 6 }, (_, id) => ({ id, name: "P" + id, type: "balanced", human: id === human })), stack: 1000, sb: 5, bb: 10, ante: 10, hands: 6 })
@@ -61,10 +61,33 @@ test("a whole tournament adds up, for people only and only from when they joined
   assert.ok(ann.pfr[0] === 0 && ann.vpip[1] <= ann.hands && statValue(ann, "vpip") > .4)
   assert.equal(playerStats(res, openSeats(t, slots)[0]).hands, 0) // a bot
   assert.ok(ann.place > 0 && isNewer(ann, early) && !isNewer(early, ann) && !isNewer({ ...ann, hands: 99 }, ann))
+  // The standings opened during play: everyone's stats, bots included, up to the orbit asked for.
+  const all = eventStats(res), first = eventStats(res, 1), bot = openSeats(t, slots)[0]
+  assert.equal(Object.keys(all).length, 18)
+  assert.deepEqual([all[a].vpip, all[a].hands, all[b].hands], [ann.vpip, ann.hands, bo.hands])
+  assert.ok(all[bot].hands > 25 && first[bot].hands <= 6 && first[b].hands === 0)
+  assert.deepEqual(fieldAfter(res, 6).map((r) => r.id), res.orbits[5].standings.map((r) => r.id))
+  assert.deepEqual(fieldAfter(res, 12).map((r) => [r.id, r.place, r.pct]), wholeField(res).map((r) => [r.id, r.place, r.pct]))
   const sum = [ann, early].reduce(addStats, emptyStats()); assert.equal(sum.vpip[1], ann.vpip[1] + early.vpip[1])
 })
+// A player with the given percentages at one table size.
+const style = (n, vpip, pfr, limp, afq, hands = TAG_HANDS) => { const x = { hands, vpip: [vpip, 100], pfr: [pfr, 100], limp: [limp, 100], afq: [afq, 100] }; return addStats(emptyStats(), { ...x, size: { [n]: x } }) }
 test("a player type needs enough hands and follows VPIP, PFR and aggression", () => {
-  const p = (vpip, pfr, limp, afq, hands = TAG_HANDS) => ({ ...emptyStats(), hands, vpip: [vpip, 100], pfr: [pfr, 100], limp: [limp, 100], afq: [afq, 100] })
-  assert.equal(playerType(p(45, 32, 4, 73, TAG_HANDS - 1)), null)
-  assert.deepEqual([p(45, 32, 4, 73), p(17, 10, 2, 42), p(42, 8, 15, 20), p(41, 7, 40, 27), p(25, 17, 3, 56), p(31, 19, 4, 49)].map(playerType), ["maniac", "nit", "station", "limper", "tag", "balanced"])
+  assert.equal(playerType(style(6, 47, 35, 4, 73, TAG_HANDS - 1)), null)
+  assert.deepEqual([[47, 35, 4, 73], [38, 25, 4, 59], [17, 10, 2, 42], [42, 8, 15, 20], [41, 7, 40, 27], [25, 17, 3, 56], [31, 19, 4, 49]].map((x) => playerType(style(6, ...x))),
+    ["maniac", "lag", "nit", "station", "limper", "tag", "balanced"])
+})
+test("the same VPIP is tighter play at a smaller table", () => {
+  assert.deepEqual([5, 6, 8].map((n) => playerType(style(n, 31, 21, 3, 56))), ["tag", "balanced", "lag"])
+  // Hands saved without a table size count as 6-player tables.
+  assert.equal(playerType({ ...style(5, 31, 21, 3, 56), size: {} }), "balanced")
+})
+test("stats are kept for each table size and add up to the totals", () => {
+  const hand = (n) => { const st = createOrbit({ ...spec(), seats: spec().seats.slice(0, n), hands: n }); while (st.phase === "play") act(st, st.k ? "f" : "r30"); return st.last }
+  const c = emptyStats(); countHand(hand(5), 3, c); countHand(hand(6), 3, c); countHand(hand(6), 4, c)
+  assert.deepEqual([c.hands, c.size[5].hands, c.size[6].hands], [3, 1, 2])
+  assert.deepEqual([c.pfr, c.size[5].pfr, c.size[6].pfr], [[2, 3], [1, 1], [1, 2]])
+  const old = emptyStats(); delete old.size; old.hands = 4
+  const sum = [c, c, old].reduce(addStats, emptyStats())
+  assert.deepEqual([sum.hands, sum.size[6].hands, sum.size[6].pfr], [10, 4, [2, 4]])
 })

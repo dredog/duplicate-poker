@@ -4,14 +4,14 @@ import { rating, tier } from "../engine/rating.js"
 import { GameList } from "./Games.jsx"
 import { mpOf, mps } from "./Masterpoints.jsx"
 import { rankOf } from "../engine/masterpoints.js"
-import { Page, Countdown, clockTime, useNow, pct, ord } from "./bits.jsx"
+import { Page, Countdown, clockTime, useNow, mainText, ord } from "./bits.jsx"
 
 const shape = (f) => f.stages.map((s) => `${s.tables} tables of ${s.seats} for ${s.orbits} orbits`).join(", then ")
 const Formats = ({ val, set }) => <div className="formats" role="radiogroup" aria-label="Length">{Object.entries(FORMATS).map(([k, f]) => <button key={k} role="radio" aria-checked={k === val} className={k === val ? "on" : ""} onClick={() => set(k)}><b>{f.name}</b><span>{f.size} players · {boardsIn(f)} boards</span><small>{shape(f)}</small></button>)}</div>
 export const Stacks = ({ val, set }) => <div className="pick"><span>Stack each orbit</span>{STACKS.map((v) => <button key={v} className={"chip " + (v === val ? "on" : "")} aria-pressed={v === val} onClick={() => set(v)}>{v / BB} bb</button>)}</div>
 
 export default function Lobby({ name, setName, acct, onAccount, history, saved, onSolo, onResume, live, store, onOpen, onCreate, onAbout, onDefs, onStats, onMasterpoints, onAdmin, games, myGames, onGame, onNewGame, onCode, notice }) {
-  const [mode, setMode] = useState(""), [fmt, setFmt] = useState("standard"), [stack, setStack] = useState(FULL), [show, setShow] = useState(false), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
+  const [mode, setMode] = useState(""), [fmt, setFmt] = useState("standard"), [stack, setStack] = useState(FULL), [show, setShow] = useState(true), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
   const [title, setTitle] = useState(""), [when, setWhen] = useState("5"), [at, setAt] = useState("")
   const now = useNow(5000), r = rating(history), best = history.length ? Math.min(...history.map((h) => h.place)) : null
   const need = (f) => () => { if (!name.trim()) { setMsg("Enter a username first."); document.getElementById("name")?.focus(); return } setMsg(""); f() }
@@ -55,7 +55,7 @@ export default function Lobby({ name, setName, acct, onAccount, history, saved, 
     {store?.readOnly && <p className="note">You can watch live tournaments here. To play in one, ask the owner to invite you as an Editor.</p>}
     {others.length > 0 && <section className="games"><h3>Practice and player-created tournaments</h3>{others.map(event)}</section>}
     {store && <GameList games={games} mine={myGames} store={store} onOpen={onGame} onCreate={need(onNewGame)} onCode={onCode} />}
-    {history.length > 0 && <details><summary>Your past tournaments</summary><ul className="same">{history.slice(0, 20).map((h, i) => <li key={i}><span>{h.name}<small>{new Date(h.date).toLocaleDateString()}</small></span><span>{ord(h.place)} of {h.of}</span><span>{pct(h.pct)}</span></li>)}</ul></details>}
+    {history.length > 0 && <details><summary>Your past tournaments</summary><ul className="same">{history.slice(0, 20).map((h, i) => <li key={i}><span>{h.name}<small>{new Date(h.date).toLocaleDateString()}</small></span><span>{ord(h.place)} of {h.of}</span><span>{mainText(h)}</span></li>)}</ul></details>}
     <button className="link" onClick={onAdmin}>Admin</button>
   </Page>
 }
