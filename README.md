@@ -36,6 +36,8 @@ An invite-only game opens from its link or its six-character code; it is unliste
 ## Player stats
 
 VPIP, PFR, 3-bet, aggression and the rest are counted after every orbit and saved under the player's username, with no password.
+
+During a tournament, tapping your place above the table opens the overall standings with everyone's VPIP and PFR in that event, bots included. They count scored orbits only, and leave out hands a bot or the clock played for a person.
 Two people using the same name share one set of stats. Hands where the clock or the autopilot acted for the player are left out.
 After 100 hands a player is tagged with the player type they play most like. `npm run types` measures the bots with the same stats, which is
 where the cut-offs in `playerType` come from, so run it again after changing the bots.
