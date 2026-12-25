@@ -46,12 +46,16 @@ export function openSeats(t, slots) {
 export const tableKey = (g, k, rev = "") => `${rev}o${g}t${k}`
 export const actKey = (st) => `h${st.hand}_${st.k}`
 
+// Bots' player types are shown unless whoever set the tournament up turned that off.
+export const showsTypes = (t) => t.reveal !== false
+
 export const isBot = (seat, auto) => !seat.human || !!auto[seat.id]
+// Who plays for a person who has stepped away: a weaker bot (Balanced in version 1).
+export const standinFor = (spec) => (spec.bots >= 2 ? STANDIN : "balanced")
 export const botAct = (st, auto) => {
   const seat = st.spec.seats[st.toAct]
-  // A person who has stepped away is played by a weaker bot (by Balanced in version 1).
   if (!seat.human) return decide(st)
-  const held = seat.type; seat.type = st.spec.bots >= 2 ? STANDIN : "balanced"; const a = decide(st); seat.type = held; return a
+  const held = seat.type; seat.type = standinFor(st.spec); const a = decide(st); seat.type = held; return a
 }
 // Play an action nobody chose, and mark it so that player stats leave it out.
 const actFor = (st, a) => { act(st, a); st.hist[st.hist.length - 1].auto = true }
@@ -86,6 +90,13 @@ export function scoreSeat(chips, bb) { // one seat, one entry per table
 
 // slots: { seatNumber: { name, pid, from, back } }   logs: { "o0t1": { h0_3: "c", ... } }
 // cache: any object kept between calls.
+// Is a person's seat being played by a bot, and from which orbit do they play it again? null: they play it themselves.
+// `back` is 0 until they say they are back. `can` is false in the last orbit, when there is nothing left to come back for.
+export function awayState(t, res, slots, id) {
+  const here = res.current?.tables.find((x) => x.spec.seats.some((s) => s.id === id))
+  if (res.done || !slots[id] || !(res.auto[id] || here?.run.auto[id])) return null
+  return { back: slots[id].back > res.g ? slots[id].back : 0, can: res.g + 1 < orbitsIn(FORMATS[t.format]) }
+}
 export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
   const F = FORMATS[t.format], bots = cache.bots || (cache.bots = botField(t))
   const players = bots.map((b, id) => {

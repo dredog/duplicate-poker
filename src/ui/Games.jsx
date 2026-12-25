@@ -38,7 +38,7 @@ export function GameList({ games, mine, store, onOpen, onCreate, onCode }) {
 const rankOf = ({ t, played }) => (played == null ? 1 : played < t.deals ? 2 : 0)
 
 export function CreateGame({ name, onCreate, onBack }) {
-  const [title, setTitle] = useState(""), [deals, setDeals] = useState("24"), [stack, setStack] = useState(FULL), [pub, setPub] = useState(false), [show, setShow] = useState(false), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
+  const [title, setTitle] = useState(""), [deals, setDeals] = useState("24"), [stack, setStack] = useState(FULL), [pub, setPub] = useState(false), [show, setShow] = useState(true), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
   const n = Number(deals), ok = Number.isInteger(n) && n >= MIN_DEALS && n <= MAX_DEALS, short = ok && n % GAME_SEATS
   const create = async () => {
     setBusy(true); setMsg("")

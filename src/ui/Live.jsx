@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { compute, wholeField, openSeats, botField, FORMATS, LATE, lateUntil, BOTS, boardsIn } from "../engine/tournament.js"
+import { compute, wholeField, openSeats, botField, FORMATS, LATE, lateUntil, BOTS, boardsIn, showsTypes } from "../engine/tournament.js"
 import { seatOf } from "../store/index.js"
 import { useFreshPage } from "../store/fresh.js"
 import { eventAwards, scale } from "../engine/masterpoints.js"
@@ -45,7 +45,7 @@ function Event({ t, store, who, onExit, onFinish, onAccount, setNames }) {
   if (t.bots > BOTS) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">This tournament needs the newest version of the game.</p><button className="b green full" onClick={() => location.reload()}>Reload the page</button></Page>
   if (!data) return <Page onBack={onExit}><h2>{t.name}</h2><p className="sub">{err || (slow || lost ? "The tournament can't be reached yet. Still trying." : "Loading…")}</p></Page>
   if (begun && mine != null) return <Play t={t} data={data} store={store} me={+mine} onExit={onExit} onFinish={(r) => onFinish(t, r, +mine)} />
-  if (res && (watching || !canLate || full)) return <Page wide onBack={onExit}><h2>{t.name}</h2><p className="sub">{res.done ? "This tournament is over." : `Orbit ${g + 1} is being played. ${full ? "Every seat is taken." : "Entry has closed."}`}</p><Standings rows={wholeField(res)} awards={eventAwards(t, slots, res).rows} reveal={res.done} cuts={cutLines(F, res.stage, res.done)} /></Page>
+  if (res && (watching || !canLate || full)) return <Page wide onBack={onExit}><h2>{t.name}</h2><p className="sub">{res.done ? "This tournament is over." : `Orbit ${g + 1} is being played. ${full ? "Every seat is taken." : "Entry has closed."}`}</p><Standings rows={wholeField(res)} awards={eventAwards(t, slots, res).rows} reveal={res.done || showsTypes(t)} cuts={cutLines(F, res.stage, res.done)} /></Page>
   return <Page wide onBack={onExit}><div className="over">Live tournament</div><h2>{t.name}</h2>
     <div className="when">{begun ? <b>Under way, orbit {g + 1}</b> : now < t.startAt ? <><Countdown to={t.startAt} /><span>until {clockTime(t.startAt)}</span></> : <b>Starts when the first player sits down</b>}</div>
     <p className="sub">{shape(F)}. {boardsIn(F)} boards in all.{F.stages.length === 1 && " There is no cut, so everyone plays to the end."}</p>
