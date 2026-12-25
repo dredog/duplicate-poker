@@ -4,7 +4,8 @@ import { MOVES } from "./movements.js"
 import { rngFrom, shuffle } from "./cards.js"
 import { createOrbit, startHand, act } from "./orbit.js"
 import { decide } from "./bots.js"
-import { drawTypes, BOT_NAMES, BOTS, STANDIN } from "./profiles.js"
+import { drawTypes, BOT_NAMES, BOTS, PLANNED, STANDIN } from "./profiles.js"
+import { lineup, seatPeople } from "./draw.js"
 import { crossImps, impPlaces, MISSED_IMPS } from "./imps.js"
 export { BOTS }
 
@@ -16,6 +17,7 @@ export const blinds = (t) => ({ sb: bbOf(t) / 2, bb: bbOf(t), ante: bbOf(t) })
 export const FORMATS = {
   standard: { name: "Standard", size: 18, stages: [{ tables: 3, seats: 6, orbits: 6 }, { tables: 2, seats: 5, orbits: 6 }] },
   open: { name: "No cut", size: 18, stages: [{ tables: 3, seats: 6, orbits: 12 }] },
+  short: { name: "Short", size: 18, stages: [{ tables: 3, seats: 6, orbits: 4 }, { tables: 2, seats: 5, orbits: 4 }] },
   long: { name: "Long", size: 18, stages: [{ tables: 3, seats: 6, orbits: 8 }, { tables: 2, seats: 5, orbits: 8 }] },
   three: { name: "Three-stage", size: 28, stages: [{ tables: 4, seats: 7, orbits: 5 }, { tables: 3, seats: 6, orbits: 5 }, { tables: 2, seats: 5, orbits: 6 }] },
 }
@@ -28,14 +30,23 @@ export const maxMps = (f) => f.stages.flatMap((s) => Array(s.orbits).fill(s.tabl
 
 // Late entry: a newcomer takes over a bot's seat at the next orbit break. Change the two numbers to change the rule.
 export const LATE = { lastOrbit: 2, missedPct: 0.4 }
+// Late entry closes before the first cut, however short the stage is.
+export const lateUntil = (F) => Math.min(LATE.lastOrbit, F.stages.length > 1 ? F.stages[0].orbits - 1 : Infinity)
 
 // t: { id, seed, format, stack, bb, bots }. `bots` is the bot version, see profiles.js.  Every seat starts as a bot; people take seats over.
 export function botField(t) {
   const n = FORMATS[t.format].size, r = rngFrom("field|" + t.seed), names = shuffle(BOT_NAMES.slice(), r), types = drawTypes(n, r, t.bots || 1)
   return Array.from({ length: n }, (_, i) => ({ name: names[i % names.length], type: types[i] }))
 }
+const movesFor = (S) => MOVES[`${S.tables}x${S.seats}x${S.orbits}`]
+const randomOrder = (t, stage, field) => shuffle(field.slice(), rngFrom(`seat|${t.seed}|${stage}`))
+// Free seats, in the order to hand them out. With the planned draw each newcomer gets the seat that is compared most with the people already in.
 export function openSeats(t, slots) {
   const n = FORMATS[t.format].size
+  if (t.bots >= PLANNED) {
+    const first = randomOrder(t, 0, Array.from({ length: n }, (_, i) => i))
+    return lineup(movesFor(FORMATS[t.format].stages[0])).map((x) => first[x]).filter((i) => !slots[i])
+  }
   return shuffle(Array.from({ length: n }, (_, i) => i), rngFrom("draw|" + t.seed)).filter((i) => !slots[i])
 }
 // `rev` sets a tournament's saved actions apart. Give a listed tournament a new one when its format changes, so that
@@ -43,12 +54,16 @@ export function openSeats(t, slots) {
 export const tableKey = (g, k, rev = "") => `${rev}o${g}t${k}`
 export const actKey = (st) => `h${st.hand}_${st.k}`
 
+// Bots' player types are shown unless whoever set the tournament up turned that off.
+export const showsTypes = (t) => t.reveal !== false
+
 export const isBot = (seat, auto) => !seat.human || !!auto[seat.id]
+// Who plays for a person who has stepped away: a weaker bot (Balanced in version 1).
+export const standinFor = (spec) => (spec.bots >= 2 ? STANDIN : "balanced")
 export const botAct = (st, auto) => {
   const seat = st.spec.seats[st.toAct]
-  // A person who has stepped away is played by a weaker bot (by Balanced in version 1).
   if (!seat.human) return decide(st)
-  const held = seat.type; seat.type = st.spec.bots >= 2 ? STANDIN : "balanced"; const a = decide(st); seat.type = held; return a
+  const held = seat.type; seat.type = standinFor(st.spec); const a = decide(st); seat.type = held; return a
 }
 // Play an action nobody chose, and mark it so that player stats leave it out.
 const actFor = (st, a) => { act(st, a); st.hist[st.hist.length - 1].auto = true }
@@ -83,6 +98,13 @@ export function scoreSeat(chips, bb) { // one seat, one entry per table
 
 // slots: { seatNumber: { name, pid, from, back } }   logs: { "o0t1": { h0_3: "c", ... } }
 // cache: any object kept between calls.
+// Is a person's seat being played by a bot, and from which orbit do they play it again? null: they play it themselves.
+// `back` is 0 until they say they are back. `can` is false in the last orbit, when there is nothing left to come back for.
+export function awayState(t, res, slots, id) {
+  const here = res.current?.tables.find((x) => x.spec.seats.some((s) => s.id === id))
+  if (res.done || !slots[id] || !(res.auto[id] || here?.run.auto[id])) return null
+  return { back: slots[id].back > res.g ? slots[id].back : 0, can: res.g + 1 < orbitsIn(FORMATS[t.format]) }
+}
 export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
   const F = FORMATS[t.format], bots = cache.bots || (cache.bots = botField(t))
   const players = bots.map((b, id) => {
@@ -91,8 +113,10 @@ export function compute(t, slots, logs, cache = {}, stopAt = Infinity) {
   })
   const orbits = []; let field = players.map((p) => p.id), g = 0, auto = {}, autoAt = {}
   for (let sI = 0; sI < F.stages.length; sI++) {
-    const S = F.stages[sI], mv = MOVES[`${S.tables}x${S.seats}x${S.orbits}`]
-    const seatOrder = shuffle(field.slice(), rngFrom(`seat|${t.seed}|${sI}`))
+    const S = F.stages[sI], mv = movesFor(S)
+    let seatOrder = randomOrder(t, sI, field)
+    // openSeats() plans the first stage. After a cut, the people still in are placed again.
+    if (sI && t.bots >= PLANNED) seatOrder = seatPeople(mv, seatOrder, (id) => players[id].human && players[id].from <= g)
     for (let o = 0; o < S.orbits; o++, g++) {
       const plan = mv[o].map((row) => row.map((x) => seatOrder[x])), base = { g, stage: sI, orbit: o, plan, S }
       // Back from being away: manual play resumes at the orbit named in the seat.

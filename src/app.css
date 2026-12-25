@@ -53,7 +53,7 @@ details{border-top:1px solid var(--line);padding-top:10px}summary{cursor:pointer
 .seat{position:absolute;transform:translate(-50%,-50%);z-index:3;width:104px;text-align:center}.seat.active{z-index:5}
 .plate{position:relative;background:rgba(24,25,42,.94);border:2px solid var(--line);border-radius:10px;padding:4px 6px}
 .active .plate{border-color:var(--gold);box-shadow:0 0 14px rgba(241,196,15,.35)}
-.folded .plate{opacity:.42}.who{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mine .who,.hum{color:var(--gold)}
+.folded .plate{opacity:.55}.who{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mine .who,.hum{color:var(--gold)}
 .pos{font-size:13px;color:var(--dim);line-height:1.25}.pos small{font-size:12px}
 .btnchip{display:inline-block;margin-left:4px;background:var(--gold);color:#000;border-radius:50%;width:16px;height:16px;line-height:16px;font-size:11px;font-weight:800}
 .stack{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}.stack.low{color:#eab35a}
@@ -114,3 +114,4 @@ form{display:flex;flex-direction:column;gap:14px}
 /* what are duplicate poker tournaments? */
 .link.what{color:var(--gold);text-decoration:underline;text-underline-offset:3px;margin-top:-10px}
 .about{display:flex;flex-direction:column;gap:14px}.about h3{font-size:20px;color:var(--gold);margin-top:10px}.about h4{font-size:16px}.about ol{padding-left:22px;display:grid;gap:8px}.about div>p{margin-top:6px}.about p .link{color:var(--gold);text-decoration:underline;padding:0}
+.pos .type{display:block;color:var(--dim);font-weight:400}.pos .type.standin{color:var(--gold)}

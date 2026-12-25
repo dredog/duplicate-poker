@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { evaluate, rngFrom, shuffle, newDeck, handName, deal } from "../src/engine/cards.js"
 import { createOrbit, startHand, act, legal } from "../src/engine/orbit.js"
 import { decide, drawOuts, handPct } from "../src/engine/bots.js"
-import { compute, scoreSeat, cutsIn, wholeField, FORMATS, runTable, boardsIn, actKey, openSeats, LATE } from "../src/engine/tournament.js"
+import { compute, scoreSeat, cutsIn, wholeField, FORMATS, runTable, boardsIn, actKey, openSeats, LATE, awayState, showsTypes } from "../src/engine/tournament.js"
 import { TYPES, STANDIN, BOTS, typeName, drawTypes } from "../src/engine/profiles.js"
 import { CHARTS2, hands } from "../src/engine/charts.tournament.js"
 import { createHash } from "node:crypto"
@@ -108,6 +108,8 @@ test("a finished tournament's kept result matches and survives in the log", () =
 test("tournaments from before bot versions keep their results", () => {
   const sum = (r) => createHash("sha256").update(JSON.stringify(r.standings.map((s) => [s.id, s.type, s.pct, s.diff, s.place]))).digest("hex").slice(0, 16)
   assert.equal(sum(compute(T("three", "gold-three"), {}, {})), "547f5aef660f4292")
+  // Version 2, from before Loose Aggressive and the larger share of Balanced bots.
+  assert.equal(sum(compute({ id: "x", seed: "gold-two", format: "standard", stack: 200, bb: 2, bots: 2 }, {}, {})), "3110aef325e30d90")
   // One person who times out and is then played by the old stand-in, Balanced.
   const t = T("standard", "gold-standard"), id = openSeats(t, {})[0], slots = { [id]: { name: "Ann", pid: "a", from: 0 } }, logs = {}, cache = {}
   let r; while (!(r = compute(t, slots, logs, cache)).done) { const w = r.current.tables.find((x) => !x.run.done); (logs[w.key] = logs[w.key] || {})[w.run.waiting.key] = w.run.outs[id] ? "A" : "t" }
@@ -117,7 +119,7 @@ test("new tournaments never draw Fit or Fold or the stand-in, and draw Balanced 
   assert.ok(!("fit" in TYPES) && !(STANDIN in TYPES)); assert.equal(typeName("fit"), "Fit or Fold")
   const n = {}; for (let i = 0; i < 300; i++) drawTypes(18, rngFrom("d" + i), BOTS).forEach((k) => { n[k] = (n[k] || 0) + 1 })
   assert.deepEqual(Object.keys(n).sort(), Object.keys(TYPES).sort())
-  const order = Object.keys(n).sort((a, b) => n[b] - n[a]); assert.equal(order[0], "balanced"); assert.deepEqual(order.slice(1, 4).sort(), ["maniac", "nit", "station"])
+  const order = Object.keys(n).sort((a, b) => n[b] - n[a]); assert.equal(order[0], "balanced"); assert.ok(Math.abs(n.balanced / (300 * 18) - .5) < .02); assert.deepEqual(order.slice(1, 4).sort(), ["maniac", "nit", "station"])
 })
 test("someone away is played by the stand-in in new tournaments", () => {
   const seats = spec("away").seats.map((s) => ({ ...s, human: s.id === 3 })), run = (o) => runTable({ ...spec("away"), seats, ...o }, {}, { 3: true }).st.results
@@ -161,6 +163,25 @@ test("moves and results from before a format change are left out", () => {
   assert.equal(compute(t, slots, { [old]: { [w.run.waiting.key]: "f" } }).current.tables.find((x) => x.run.waiting).run.waiting.key, w.run.waiting.key)
   assert.equal(savedResult({ result: { final: "{}" } }, t), null); assert.ok(savedResult({ nresult: { final: "{}" } }, t))
 })
+test("a replaced player is told at once, and coming back lets them play the very next orbit", () => {
+  const t = { id: "gone", seed: "gone", format: "open", bots: 2 }, slots = { 4: { name: "Ann", pid: "a", from: 0 }, 9: { name: "Bob", pid: "b", from: 0 } }, logs = {}, cache = {}
+  const step = (r, v) => { const x = r.current.tables.find((y) => y.run.waiting && (v !== "A" || y.run.waiting.id === 4)); (logs[x.key] ||= {})[x.run.waiting.key] = v; return compute(t, slots, logs, cache) }
+  let r = compute(t, slots, logs, cache); assert.equal(awayState(t, r, slots, 4), null)
+  while (!awayState(t, r, slots, 4)) r = step(r, r.current.tables.some((x) => x.run.waiting?.id === 4) ? "A" : "c")
+  assert.equal(r.g, 0); assert.deepEqual(awayState(t, r, slots, 4), { back: 0, can: true }); assert.equal(awayState(t, r, slots, 9), null)
+  const gone = { ...slots }
+  slots[4] = { ...slots[4], back: r.g + 1 }; r = compute(t, slots, logs, cache)
+  assert.deepEqual(awayState(t, r, slots, 4), { back: 1, can: true })
+  while (r.g === 0) r = step(r, "c")
+  assert.equal(awayState(t, r, slots, 4), null); assert.ok(!r.current.startAuto[4])
+  assert.deepEqual(awayState(t, compute(t, gone, logs, cache), gone, 4), { back: 0, can: true })
+  // In the last orbit there is nothing left to come back for.
+  let q = compute(t, gone, logs, cache); while (!q.done && q.g < 11) { const x = q.current.tables.find((y) => y.run.waiting); (logs[x.key] ||= {})[x.run.waiting.key] = "c"; q = compute(t, gone, logs, cache) }
+  assert.deepEqual(awayState(t, q, gone, 4), { back: 0, can: false })
+})
+test("bots' player types are shown unless that was turned off", () => {
+  assert.deepEqual([{}, { reveal: true }, { reveal: false }].map(showsTypes), [true, true, false])
+})
 test("new events play 1 and 2 with 200 chips, and events saved without bb keep 5 and 10", () => {
   const t = { id: "b", seed: "chips", format: "standard", bots: 2 }
   const now = compute({ ...t, stack: 200, bb: 2 }, {}, {}), old = compute({ ...t, stack: 1000 }, {}, {})
@@ -171,4 +192,10 @@ test("new events play 1 and 2 with 200 chips, and events saved without bb keep 5
   }
   // Scores against the field are in big blinds, so both sizes of chips give the same kind of numbers.
   assert.deepEqual(scoreSeat([236, 264, 174], 2), scoreSeat([1180, 1320, 870], 10))
+})
+test("a short tournament plays 44 boards with a cut to 10", async () => {
+  const { lateUntil } = await import("../src/engine/tournament.js"), F = FORMATS.short
+  assert.equal(boardsIn(F), 44); assert.equal(cutsIn(F)[0].at, 10); assert.equal(lateUntil(F), 2); assert.equal(lateUntil(FORMATS.standard), 2); assert.equal(lateUntil(FORMATS.open), 2)
+  const r = compute({ id: "s", seed: "short", format: "short", stack: 200, bb: 2, bots: 2, rev: "s" }, {}, {})
+  assert.ok(r.done); assert.equal(r.orbits.length, 8); assert.equal(r.standings.length, 18)
 })
