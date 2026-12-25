@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { RANK_CH, SUIT_CH } from "../engine/cards.js"
 
 // ─── Sounds ───
@@ -34,4 +34,17 @@ export function Countdown({ to }) {
   const s = Math.max(0, Math.ceil((to - useNow()) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, z = (n) => String(n).padStart(2, "0")
   return <span className="count">{h > 0 ? h + ":" : ""}{z(m)}:{z(s % 60)}</span>
 }
-export const Page = ({ children, wide, onBack, back = "Back" }) => <main className="page"><div className={"panel" + (wide ? " wide" : "")}>{children}{onBack && <button className="link" onClick={onBack}>← {back}</button>}</div></main>
+// A question over the page. Escape, a tap outside it and "no" all leave things as they are.
+export function Ask({ title, children, yes, no, onYes, onClose }) {
+  const box = useRef(null)
+  useEffect(() => { box.current.showModal() }, [])
+  return <dialog className="ask" ref={box} aria-label={title} onClose={onClose} onClick={(e) => { if (e.target === box.current) box.current.close() }}>
+    <div><h2>{title}</h2><p>{children}</p><button className="b green full" autoFocus onClick={() => box.current.close()}>{no}</button><button className="b slate full" onClick={() => { box.current.close(); onYes() }}>{yes}</button></div></dialog>
+}
+// The small button at the top left of every page. label: where it goes, for screen readers. ask: what to confirm first, if anything.
+export function Back({ onBack, label = "Back", ask }) {
+  const [asking, setAsking] = useState(false)
+  return <><button className="back" aria-label={label} onClick={() => (ask ? setAsking(true) : onBack())}><span aria-hidden="true">←</span> Back</button>
+    {asking && <Ask {...ask} onYes={onBack} onClose={() => setAsking(false)} />}</>
+}
+export const Page = ({ children, wide, onBack, back, ask }) => <main className="page"><div className={"panel" + (wide ? " wide" : "")}>{onBack && <Back onBack={onBack} label={back} ask={ask} />}{children}</div></main>
