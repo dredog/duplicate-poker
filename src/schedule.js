@@ -2,6 +2,7 @@
 // Official tournaments award masterpoints. Add level: "special" to a line to double them.
 // Give a new line the current BOTS number from src/engine/profiles.js as `bots`, and never change it on a line people have signed up for.
 // Keep past ones listed until their masterpoints are recorded (npm run award).
+// New ones need stack: 200, bb: 2, bots: 2. A line without bb plays with blinds of 5 and 10.
 // 10 PM Eastern on Dec 24, 2026 is 03:00 UTC on Dec 25.
 export const SCHEDULED = [
   { id: "dec24-10pm", name: "Christmas Eve Duplicate NL HoldEm Tournament", format: "open", rev: "n", stack: 1000, seed: "dec24-10pm-7f3a91", startAt: Date.UTC(2026, 11, 25, 3, 0), by: "", bots: 2 },
